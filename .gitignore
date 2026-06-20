@@ -1,0 +1,35 @@
+# ---- Unity (RiftRunnerUnity) ----
+RiftRunnerUnity/[Ll]ibrary/
+RiftRunnerUnity/[Tt]emp/
+RiftRunnerUnity/[Oo]bj/
+RiftRunnerUnity/[Bb]uild/
+RiftRunnerUnity/[Bb]uilds/
+RiftRunnerUnity/[Ll]ogs/
+RiftRunnerUnity/[Mm]emoryCaptures/
+RiftRunnerUnity/[Uu]ser[Ss]ettings/
+RiftRunnerUnity/.vs/
+RiftRunnerUnity/.vsconfig
+
+# Unity-generated solution/project files (regenerated on import)
+*.csproj
+*.sln
+*.suo
+*.user
+*.userprefs
+*.unitypackage
+*.apk
+*.aab
+*.app
+
+# Build artifacts
+[Bb]in/
+[Oo]bj/
+
+# OS / editor cruft
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+
+# Node (none today, future-proofing)
+node_modules/

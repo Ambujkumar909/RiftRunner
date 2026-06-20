@@ -1,0 +1,2691 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+<title>RIFTRUNNER — Two worlds. One run. Don't blink.</title>
+<style>
+  :root{
+    --lumen:#ffcf5c; --umbra:#ff36c8; --cyan:#7cf7ff; --ink:#0a0618;
+    --font:"Segoe UI",system-ui,-apple-system,sans-serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html,body{height:100%;overflow:hidden;background:#05030f;font-family:var(--font);color:#fff;}
+  #stage{position:fixed;inset:0;}
+  canvas#game{position:absolute;inset:0;width:100%;height:100%;display:block;touch-action:none;}
+
+  .overlay{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+    text-align:center;padding:24px;gap:18px;z-index:10;
+    background:radial-gradient(120% 120% at 50% 30%,rgba(124,247,255,0.10),rgba(5,3,15,0.82) 70%);
+    backdrop-filter:blur(2px);transition:opacity .25s ease;}
+  .overlay.hidden{opacity:0;pointer-events:none;}
+
+  .logo{font-weight:900;letter-spacing:.04em;line-height:.92;
+    font-size:clamp(44px,13vw,120px);
+    background:linear-gradient(100deg,var(--lumen) 0%,#fff 38%,var(--cyan) 60%,var(--umbra) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 4px 30px rgba(124,247,255,.35));}
+  .tag{font-weight:600;letter-spacing:.22em;text-transform:uppercase;opacity:.8;
+    font-size:clamp(10px,2.6vw,14px);}
+  .btn{cursor:pointer;border:none;border-radius:999px;font-weight:800;letter-spacing:.04em;
+    font-size:clamp(16px,4.4vw,21px);padding:16px 46px;color:var(--ink);
+    background:linear-gradient(100deg,var(--lumen),var(--cyan));
+    box-shadow:0 8px 30px rgba(124,247,255,.4);transition:transform .12s ease,box-shadow .12s ease;}
+  .btn:hover{transform:translateY(-2px) scale(1.02);box-shadow:0 12px 40px rgba(124,247,255,.55);}
+  .btn:active{transform:translateY(1px) scale(.99);}
+  .btn.ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.35);box-shadow:none;}
+  .row{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;}
+
+  .controls{display:grid;grid-template-columns:repeat(2,auto);gap:8px 26px;opacity:.78;
+    font-size:clamp(11px,2.8vw,14px);margin-top:6px;}
+  .controls b{color:var(--cyan);font-weight:700;}
+
+  .stat{display:flex;gap:30px;justify-content:center;margin:4px 0;}
+  .stat .k{font-size:11px;letter-spacing:.18em;text-transform:uppercase;opacity:.6;}
+  .stat .v{font-size:clamp(26px,8vw,46px);font-weight:900;}
+  .v.gold{color:var(--lumen);} .v.cy{color:var(--cyan);} .v.mag{color:var(--umbra);}
+
+  .gotitle{font-size:clamp(30px,9vw,60px);font-weight:900;letter-spacing:.02em;
+    background:linear-gradient(100deg,var(--umbra),var(--cyan));-webkit-background-clip:text;background-clip:text;color:transparent;}
+  .hint{opacity:.55;font-size:12px;max-width:440px;line-height:1.5;}
+  .topbar{position:absolute;top:12px;right:12px;z-index:11;display:flex;gap:8px;}
+  .iconbtn{width:42px;height:42px;border-radius:12px;border:1px solid rgba(255,255,255,.2);
+    background:rgba(10,6,24,.5);color:#fff;font-size:18px;cursor:pointer;backdrop-filter:blur(6px);}
+  .ethic{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:10px;opacity:.4;z-index:11;}
+</style>
+</head>
+<body>
+<div id="stage">
+  <canvas id="game"></canvas>
+
+  <div class="topbar">
+    <button class="iconbtn" id="btn-settings" title="Settings">⚙</button>
+    <button class="iconbtn" id="btn-shop" title="Rift Crate / Cosmetics">◆</button>
+  </div>
+
+  <!-- MENU -->
+  <div class="overlay" id="menu">
+    <div class="tag">Two worlds · One run · Don't blink</div>
+    <div class="logo">RIFT<br>RUNNER</div>
+    <button class="btn" id="play">▶ PLAY</button>
+    <div class="row">
+      <button class="btn ghost" id="open-shop">◆ Rift Crate</button>
+      <button class="btn ghost" id="open-settings">⚙ Settings</button>
+    </div>
+    <div class="controls">
+      <span><b>← →</b> / swipe — switch lane</span>
+      <span><b>↑</b> / swipe up — jump</span>
+      <span><b>↓</b> / swipe down — slide</span>
+      <span><b>HOLD SPACE</b> / touch-hold — RIFT</span>
+    </div>
+    <div class="hint">Phase into the <b style="color:var(--umbra)">Shadow</b> world to slip past hazards that only exist in the <b style="color:var(--lumen)">Bright</b> world — but watch your Rift energy, and the Shadow's own dangers. Chain phase-dodges for combo multipliers.</div>
+  </div>
+
+  <!-- GAME OVER -->
+  <div class="overlay hidden" id="over">
+    <div class="gotitle">RUN ENDED</div>
+    <div class="stat"><div><div class="k">Score</div><div class="v gold" id="o-score">0</div></div>
+      <div><div class="k">Best</div><div class="v cy" id="o-best">0</div></div>
+      <div><div class="k">Shards</div><div class="v mag" id="o-shards">0</div></div></div>
+    <button class="btn" id="retry">↻ RUN AGAIN</button>
+    <div class="row">
+      <button class="btn ghost" id="over-shop">◆ Spend shards</button>
+    </div>
+    <div class="hint" id="daily-line"></div>
+  </div>
+
+  <div class="ethic">Cosmetic-only crates · odds shown · earned currency only · no real-money loot boxes</div>
+</div>
+
+<!-- core spine: fully playable on its own -->
+<!-- studio modules: each enhances via hooks; the game runs even if any are missing -->
+
+<!-- core.js -->
+<script>
+/* ============================================================================
+ * RIFTRUNNER — core.js
+ * The game spine: state, game loop, input, perspective projection, the Rift,
+ * obstacle/shard spawning, collision, scoring, rendering, particles, HUD.
+ *
+ * This file is SELF-SUFFICIENT. The game is fully playable with ONLY core.js.
+ * Optional modules (audio, meta, shop, powerups, settings, cosmetics) enhance
+ * it through documented extension points and degrade gracefully if absent.
+ *
+ * ---- EXTENSION CONTRACT (read this if you are an agent building a module) ---
+ *
+ *   Global namespace:  window.RR
+ *
+ *   Event bus:
+ *     RR.on(name, fn)            subscribe; returns an unsubscribe function
+ *     RR.emit(name, payload)     fire an event
+ *   Core events (payloads in parens):
+ *     'ready'      ()                       core constructed, DOM ready
+ *     'start'      ()                       a run begins
+ *     'rift'       ({dim})                   player phased to dim ('umbra'|'lumen')
+ *     'dodge'      ({combo,multiplier})      rift-dodge registered
+ *     'shard'      ({dim, value, total})     shard collected (total = run total)
+ *     'jump'  'slide'  'lane' ({lane})       movement actions
+ *     'powerup'    ({type})                  a powerup was granted
+ *     'crash'      ({score})                 fatal collision
+ *     'gameover'   ({score, best, shards})   run ended (after meta update)
+ *     'tick'       ({dt, state})             every frame (update phase)
+ *
+ *   Per-frame hooks (arrays; push your fn):
+ *     RR.updateHooks  fn(dt, state)                 runs each update
+ *     RR.renderHooks  fn(g, state, cam)             runs each frame AFTER core
+ *        - g   : CanvasRenderingContext2D
+ *        - cam : { proj(z)->{scale,y}, laneX(lane,scale)->x, palette }
+ *
+ *   Cosmetics (read by renderer; mutate freely):
+ *     RR.cosmetics = { playerColor, trailColor, boardColor }
+ *
+ *   Config (read by core; mutate freely):
+ *     RR.config = { colorblind:bool, masterVolume:0..1, startSpeed, sens }
+ *
+ *   State flags core honors if a module sets them on RR.state:
+ *     state.shield   (bool)   absorbs one crash, then clears
+ *     state.magnet   (bool)   collects active-dim shards in any lane
+ *     state.scoreMult(number) extra score multiplier (default 1)
+ *     state.jetpack  (number) seconds of auto-fly (ignores obstacles)
+ *
+ *   Persistence override (optional): provide RR.meta with:
+ *     getBest()->n  setBest(n)  addShards(n)  getBankShards()->n
+ *   If absent, core uses a built-in localStorage fallback.
+ * ========================================================================== */
+
+(function () {
+  'use strict';
+
+  // ----- namespace + event bus ---------------------------------------------
+  var RR = window.RR = window.RR || {};
+  var listeners = {};
+  RR.on = function (name, fn) {
+    (listeners[name] = listeners[name] || []).push(fn);
+    return function () {
+      listeners[name] = (listeners[name] || []).filter(function (f) { return f !== fn; });
+    };
+  };
+  RR.emit = function (name, payload) {
+    (listeners[name] || []).forEach(function (fn) {
+      try { fn(payload); } catch (e) { console.warn('[RR] handler error for', name, e); }
+    });
+  };
+
+  RR.updateHooks = RR.updateHooks || [];
+  RR.renderHooks = RR.renderHooks || [];
+  RR.cosmetics = RR.cosmetics || { playerColor: null, trailColor: null, boardColor: null };
+  RR.config = RR.config || { colorblind: false, masterVolume: 0.8, startSpeed: 9, sens: 1 };
+
+  // ----- built-in persistence fallback -------------------------------------
+  var LS = {
+    get: function (k, d) { try { var v = localStorage.getItem('rr_' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } },
+    set: function (k, v) { try { localStorage.setItem('rr_' + k, JSON.stringify(v)); } catch (e) {} }
+  };
+  function meta() { return RR.meta || null; }
+  function getBest() { return meta() && meta().getBest ? meta().getBest() : LS.get('best', 0); }
+  function setBest(n) { if (meta() && meta().setBest) meta().setBest(n); else LS.set('best', n); }
+  function addBankShards(n) { if (meta() && meta().addShards) meta().addShards(n); else LS.set('bank', LS.get('bank', 0) + n); }
+
+  // ----- palettes -----------------------------------------------------------
+  // Two visual identities for the same track. The instant flip is the brand.
+  var PAL = {
+    lumen: {
+      skyTop: '#bfe9ff', skyBot: '#ffe7b3', horizon: '#fff4d6',
+      road: '#3a4a66', roadEdge: '#9fd0ff', grid: 'rgba(255,255,255,0.35)',
+      accent: '#ffcf5c', glow: '#fff1bd', text: '#0d1b2a',
+      obstacle: '#1b3a5b', obstacleEdge: '#7fd3ff', shard: '#ffd24a'
+    },
+    umbra: {
+      skyTop: '#160a2e', skyBot: '#3a0a4a', horizon: '#5a1170',
+      road: '#0f0820', roadEdge: '#7a3cff', grid: 'rgba(124,247,255,0.30)',
+      accent: '#ff36c8', glow: '#7cf7ff', text: '#eafcff',
+      obstacle: '#1a0b33', obstacleEdge: '#ff36c8', shard: '#7cf7ff'
+    }
+  };
+  // colorblind-safe variant nudges hues toward blue/orange separation
+  function palette() {
+    var p = PAL[RR.state.dimension];
+    if (RR.config.colorblind) {
+      p = Object.assign({}, p, RR.state.dimension === 'umbra'
+        ? { obstacleEdge: '#ffae34', shard: '#34a0ff', accent: '#ffae34' }
+        : { obstacleEdge: '#0072ff', shard: '#ff8a00', accent: '#0072ff' });
+    }
+    return p;
+  }
+
+  // ----- canvas / projection ------------------------------------------------
+  var cv, g, W = 0, H = 0, DPR = 1;
+  var LANES = 3;
+  function laneOffset() { return Math.min(W * 0.17, 150); } // half-spacing near camera
+
+  // Perspective: z is distance ahead (0 = at player, large = far/horizon).
+  function proj(z) {
+    var scale = 1 / (1 + z * 0.055);             // 1 near -> ~0 far
+    var horizonY = H * 0.34;
+    var baseY = H * 0.84;
+    return { scale: scale, y: horizonY + (baseY - horizonY) * scale };
+  }
+  function laneX(lane, scale) {
+    return W / 2 + (lane - 1) * laneOffset() * scale;
+  }
+  var cam = { proj: proj, laneX: laneX, get palette() { return palette(); } };
+  RR.cam = cam;
+  RR.proj = proj;
+  RR.laneX = laneX;
+
+  // ----- state --------------------------------------------------------------
+  var S;
+  function freshState() {
+    return {
+      phase: 'menu',          // 'menu' | 'play' | 'over'
+      t: 0, dt: 0,
+      speed: RR.config.startSpeed,
+      distance: 0, score: 0,
+      dimension: 'lumen',
+      charge: 1,              // 0..1 rift energy
+      riftHeld: false,
+      riftLock: 0,            // lockout seconds after draining empty
+      combo: 0, comboTimer: 0, multiplier: 1,
+      scoreMult: 1,           // external (powerups)
+      shield: false, magnet: false, jetpack: 0,
+      player: { lane: 1, x: 0, vis: 1, jump: 0, jumpVy: 0, slide: 0, dead: false },
+      obstacles: [], shards: [], particles: [],
+      shardsRun: 0,
+      spawnZ: 0, nextSpawn: 14,
+      best: getBest(),
+      W: 0, H: 0
+    };
+  }
+  RR.state = S = freshState();
+
+  // ----- input --------------------------------------------------------------
+  var keys = {};
+  function setLane(dir) {
+    if (S.phase !== 'play') return;
+    var n = Math.max(0, Math.min(LANES - 1, S.player.lane + dir));
+    if (n !== S.player.lane) { S.player.lane = n; RR.emit('lane', { lane: n }); }
+  }
+  function doJump() {
+    if (S.phase !== 'play') return;
+    if (S.player.jump <= 0 && S.player.slide <= 0) {
+      S.player.jumpVy = 13.5; S.player.jump = 0.001; RR.emit('jump', {});
+    }
+  }
+  function doSlide() {
+    if (S.phase !== 'play') return;
+    if (S.player.jump <= 0 && S.player.slide <= 0) { S.player.slide = 0.55; RR.emit('slide', {}); }
+  }
+  function riftDown() { S.riftHeld = true; }
+  function riftUp() { S.riftHeld = false; }
+
+  window.addEventListener('keydown', function (e) {
+    if (keys[e.code]) return; keys[e.code] = true;
+    switch (e.code) {
+      case 'ArrowLeft': case 'KeyA': setLane(-1); break;
+      case 'ArrowRight': case 'KeyD': setLane(1); break;
+      case 'ArrowUp': case 'KeyW': doJump(); break;
+      case 'ArrowDown': case 'KeyS': doSlide(); break;
+      case 'Space': e.preventDefault(); riftDown(); break;
+      case 'Enter': if (S.phase !== 'play') startRun(); break;
+      case 'KeyP': if (S.phase === 'play') S.paused = !S.paused; break;
+    }
+  });
+  window.addEventListener('keyup', function (e) {
+    keys[e.code] = false;
+    if (e.code === 'Space') riftUp();
+  });
+
+  // touch: swipe l/r/u/d, touch-hold = rift
+  var tx = 0, ty = 0, tt = 0, holdTimer = null, swiped = false;
+  function bindTouch(el) {
+    el.addEventListener('touchstart', function (e) {
+      var t = e.changedTouches[0]; tx = t.clientX; ty = t.clientY; tt = S.t; swiped = false;
+      holdTimer = setTimeout(function () { if (!swiped) riftDown(); }, 130);
+    }, { passive: true });
+    el.addEventListener('touchend', function (e) {
+      clearTimeout(holdTimer); riftUp();
+      var t = e.changedTouches[0], dx = t.clientX - tx, dy = t.clientY - ty;
+      var ax = Math.abs(dx), ay = Math.abs(dy), TH = 26 * RR.config.sens;
+      if (ax < TH && ay < TH) { if (S.phase !== 'play') startRun(); return; }
+      swiped = true;
+      if (ax > ay) setLane(dx > 0 ? 1 : -1);
+      else if (dy < 0) doJump(); else doSlide();
+    }, { passive: true });
+  }
+
+  // ----- run lifecycle ------------------------------------------------------
+  function startRun() {
+    var best = S.best;
+    RR.state = S = freshState();
+    S.best = best; S.phase = 'play';
+    S.W = W; S.H = H;
+    RR.emit('start', {});
+  }
+  RR.start = startRun;
+
+  function gameOver() {
+    S.phase = 'over';
+    S.player.dead = true;
+    var sc = Math.floor(S.score);
+    if (sc > S.best) { S.best = sc; setBest(sc); }
+    addBankShards(S.shardsRun);
+    RR.emit('crash', { score: sc });
+    RR.emit('gameover', { score: sc, best: S.best, shards: S.shardsRun });
+  }
+
+  // ----- spawning -----------------------------------------------------------
+  var OTYPES = ['low', 'overhead', 'full'];
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function pick(a) { return a[(Math.random() * a.length) | 0]; }
+
+  function spawnWave() {
+    var Z = 60;
+    // Difficulty: more lanes blocked & rift-dependent walls as speed climbs.
+    var diff = Math.min(1, (S.speed - RR.config.startSpeed) / 22);
+    var blocked = {}; // lane -> true means a SOLID-in-current-considered-dim obstacle
+    var nLanes = 1 + (Math.random() < (0.25 + diff * 0.5) ? 1 : 0);
+    var lanesPicked = [];
+    while (lanesPicked.length < nLanes) {
+      var l = (Math.random() * LANES) | 0;
+      if (lanesPicked.indexOf(l) === -1) lanesPicked.push(l);
+    }
+    lanesPicked.forEach(function (lane) {
+      var dim = Math.random() < 0.5 ? 'lumen' : 'umbra';
+      var type = pick(OTYPES);
+      S.obstacles.push({ lane: lane, z: Z + rnd(-2, 2), type: type, dim: dim, passed: false, hit: false, id: Math.random() });
+      blocked[lane + ':' + dim] = true;
+    });
+    // guarantee at least one safe path: scatter a few shards on open lanes
+    for (var lane = 0; lane < LANES; lane++) {
+      if (Math.random() < 0.55) {
+        var dim2 = Math.random() < 0.5 ? 'lumen' : 'umbra';
+        if (!blocked[lane + ':' + dim2]) {
+          S.shards.push({ lane: lane, z: Z + rnd(-3, 3), dim: dim2, got: false, id: Math.random() });
+        }
+      }
+    }
+  }
+
+  // ----- update -------------------------------------------------------------
+  function update(dt) {
+    S.t += dt; S.dt = dt;
+    if (S.phase !== 'play' || S.paused) { stepParticles(dt); return; }
+
+    // speed ramps with distance
+    S.speed += dt * 0.45;
+    S.distance += S.speed * dt;
+
+    // ---- Rift / charge ----
+    var wantPhase = S.riftHeld && S.riftLock <= 0 && S.charge > 0.04;
+    var targetDim = wantPhase ? 'umbra' : 'lumen';
+    if (S.riftLock > 0) S.riftLock -= dt;
+    if (targetDim !== S.dimension) {
+      S.dimension = targetDim;
+      RR.emit('rift', { dim: targetDim });
+      burst(W / 2, H * 0.72, palette().glow, 26);
+    }
+    if (S.dimension === 'umbra') {
+      S.charge -= dt * 0.55;
+      if (S.charge <= 0) { S.charge = 0; S.dimension = 'lumen'; S.riftHeld = false; S.riftLock = 0.7; RR.emit('rift', { dim: 'lumen' }); }
+    } else {
+      S.charge = Math.min(1, S.charge + dt * 0.38);
+    }
+
+    // ---- player vertical (jump/slide) ----
+    // Single gravity integration: jumpVy is set on takeoff, height integrates
+    // up then back to the ground; p.jump stays >0 as an "airborne" flag.
+    var p = S.player;
+    if (p.jumpVy !== 0 || p.jumpH > 0) {
+      p.jumpH = (p.jumpH || 0) + p.jumpVy * dt;
+      p.jumpVy -= 34 * dt;
+      if (p.jumpH <= 0) { p.jumpH = 0; p.jumpVy = 0; p.jump = 0; }
+    }
+    if (p.slide > 0) p.slide -= dt;
+    if (S.jetpack > 0) { S.jetpack -= dt; p.jumpH = Math.max(p.jumpH || 0, 3.2); }
+    // smooth lateral position toward target lane
+    var targetX = (p.lane - 1);
+    p.x += (targetX - p.x) * Math.min(1, dt * 14);
+
+    // ---- combo decay ----
+    if (S.combo > 0) { S.comboTimer -= dt; if (S.comboTimer <= 0) { S.combo = 0; } }
+    S.multiplier = (1 + Math.min(S.combo, 60) * 0.08) * (S.scoreMult || 1);
+
+    // ---- score accrual ----
+    S.score += S.speed * dt * 1.2 * S.multiplier;
+
+    // ---- move + resolve obstacles ----
+    var dz = S.speed * dt;
+    for (var i = S.obstacles.length - 1; i >= 0; i--) {
+      var o = S.obstacles[i];
+      o.z -= dz;
+      var solid = o.dim === S.dimension;
+      // collision window around the player (z ~ 0)
+      if (!o.passed && o.z < 0.6 && o.z > -1.2) {
+        if (o.lane === p.lane) {
+          if (solid) {
+            var avoided =
+              (o.type === 'low' && (p.jumpH || 0) > 1.0) ||
+              (o.type === 'overhead' && p.slide > 0) ||
+              S.jetpack > 0;
+            if (!avoided) {
+              o.passed = true;
+              if (S.shield) { S.shield = false; burst(laneX(p.lane, 1), H * 0.78, '#8effd1', 24); RR.emit('powerup', { type: 'shield-pop' }); }
+              else { return void gameOver(); }
+            }
+          } else {
+            // ghost in our lane = a rift-dodge (we phased past a hazard)
+            if (!o.passed) {
+              o.passed = true;
+              S.combo++; S.comboTimer = 2.4;
+              RR.emit('dodge', { combo: S.combo, multiplier: S.multiplier });
+              burst(laneX(p.lane, 1), H * 0.6, palette().accent, 10);
+            }
+          }
+        }
+      }
+      if (o.z < -3) S.obstacles.splice(i, 1);
+    }
+
+    // ---- move + collect shards ----
+    for (var j = S.shards.length - 1; j >= 0; j--) {
+      var s = S.shards[j];
+      s.z -= dz;
+      if (!s.got && s.z < 0.6 && s.z > -1.0 && s.dim === S.dimension) {
+        if (s.lane === p.lane || (S.magnet && Math.abs(s.lane - p.lane) <= 2)) {
+          s.got = true; S.shardsRun++;
+          var val = Math.round(10 * S.multiplier);
+          S.score += val;
+          RR.emit('shard', { dim: s.dim, value: val, total: S.shardsRun });
+          burst(laneX(s.lane, 1), proj(0).y - 30, palette().shard, 8);
+        }
+      }
+      if (s.z < -3) S.shards.splice(j, 1);
+    }
+
+    // ---- spawn cadence ----
+    S.spawnZ += dz;
+    if (S.spawnZ >= S.nextSpawn) {
+      S.spawnZ = 0;
+      S.nextSpawn = Math.max(7, 14 - (S.speed - RR.config.startSpeed) * 0.25);
+      spawnWave();
+    }
+
+    stepParticles(dt);
+    RR.emit('tick', { dt: dt, state: S });
+    for (var k = 0; k < RR.updateHooks.length; k++) {
+      try { RR.updateHooks[k](dt, S); } catch (e) {}
+    }
+  }
+
+  // ----- particles ----------------------------------------------------------
+  function burst(x, y, color, n) {
+    for (var i = 0; i < n; i++) {
+      S.particles.push({
+        x: x, y: y, vx: rnd(-160, 160), vy: rnd(-220, 40),
+        life: rnd(0.3, 0.8), max: 0.8, color: color, r: rnd(2, 5)
+      });
+    }
+  }
+  function stepParticles(dt) {
+    for (var i = S.particles.length - 1; i >= 0; i--) {
+      var p = S.particles[i];
+      p.life -= dt; if (p.life <= 0) { S.particles.splice(i, 1); continue; }
+      p.vy += 380 * dt; p.x += p.vx * dt; p.y += p.vy * dt;
+    }
+  }
+
+  // ----- render -------------------------------------------------------------
+  function clearSky() {
+    var pal = palette();
+    var grd = g.createLinearGradient(0, 0, 0, H);
+    grd.addColorStop(0, pal.skyTop); grd.addColorStop(0.55, pal.skyBot); grd.addColorStop(1, pal.horizon);
+    g.fillStyle = grd; g.fillRect(0, 0, W, H);
+    // distant skyline silhouette
+    g.fillStyle = RR.state.dimension === 'umbra' ? 'rgba(10,4,30,0.7)' : 'rgba(40,60,100,0.18)';
+    var hY = H * 0.34, bw = W / 14;
+    for (var i = 0; i < 15; i++) {
+      var bh = (Math.sin(i * 12.9 + 4.3) * 0.5 + 0.5) * H * 0.16 + 18;
+      g.fillRect(i * bw, hY - bh, bw - 3, bh);
+    }
+  }
+
+  function drawRoad() {
+    var pal = palette();
+    var near = proj(0), far = proj(60);
+    // road body
+    g.fillStyle = pal.road;
+    g.beginPath();
+    g.moveTo(laneX(-0.6, near.scale), near.y + 60);
+    g.lineTo(laneX(2.6, near.scale), near.y + 60);
+    g.lineTo(laneX(2.6, far.scale), far.y);
+    g.lineTo(laneX(-0.6, far.scale), far.y);
+    g.closePath(); g.fill();
+    // lane dividers
+    g.strokeStyle = pal.grid; g.lineWidth = 2;
+    for (var l = -0.5; l <= 2.5; l += 1) {
+      g.beginPath();
+      g.moveTo(laneX(l, near.scale), near.y + 60);
+      g.lineTo(laneX(l, far.scale), far.y);
+      g.stroke();
+    }
+    // moving rungs for speed sense
+    g.strokeStyle = pal.roadEdge; g.lineWidth = 2;
+    var off = (S.distance * 0.6) % 4;
+    for (var z = 60; z > 0; z -= 4) {
+      var zz = z - off; if (zz <= 0) continue;
+      var pr = proj(zz);
+      g.globalAlpha = pr.scale;
+      g.beginPath();
+      g.moveTo(laneX(-0.5, pr.scale), pr.y);
+      g.lineTo(laneX(2.5, pr.scale), pr.y);
+      g.stroke();
+    }
+    g.globalAlpha = 1;
+  }
+
+  function drawObstacle(o) {
+    var pal = palette();
+    var pr = proj(o.z); if (pr.scale <= 0.02) return;
+    var ghost = o.dim !== S.dimension;
+    var x = laneX(o.lane, pr.scale);
+    var w = laneOffset() * pr.scale * 1.05;
+    var fullH = 80 * pr.scale;
+    var y = pr.y;
+    var top, h;
+    if (o.type === 'low') { h = fullH * 0.5; top = y - h; }
+    else if (o.type === 'overhead') { h = fullH * 0.5; top = y - fullH * 1.4; }
+    else { h = fullH * 1.2; top = y - h; }
+    g.save();
+    g.globalAlpha = ghost ? 0.18 : 1;
+    g.fillStyle = ghost ? pal.obstacle : pal.obstacle;
+    g.strokeStyle = (o.dim === 'umbra') ? PAL.umbra.obstacleEdge : PAL.lumen.obstacleEdge;
+    if (RR.config.colorblind) g.strokeStyle = pal.obstacleEdge;
+    g.lineWidth = Math.max(1.5, 3 * pr.scale);
+    g.shadowColor = g.strokeStyle; g.shadowBlur = ghost ? 0 : 16 * pr.scale;
+    roundRect(x - w / 2, top, w, h, 4 * pr.scale);
+    g.fill(); g.stroke();
+    g.restore();
+  }
+
+  function drawShard(s) {
+    var pal = palette();
+    var pr = proj(s.z); if (pr.scale <= 0.02 || s.got) return;
+    var ghost = s.dim !== S.dimension;
+    var x = laneX(s.lane, pr.scale);
+    var y = pr.y - 34 * pr.scale - Math.sin(S.t * 4 + s.id * 9) * 5 * pr.scale;
+    var r = 9 * pr.scale;
+    g.save();
+    g.globalAlpha = ghost ? 0.16 : 1;
+    g.translate(x, y); g.rotate(S.t * 2);
+    g.fillStyle = s.dim === 'umbra' ? PAL.umbra.shard : PAL.lumen.shard;
+    if (RR.config.colorblind) g.fillStyle = pal.shard;
+    g.shadowColor = g.fillStyle; g.shadowBlur = ghost ? 0 : 14 * pr.scale;
+    g.beginPath();
+    g.moveTo(0, -r); g.lineTo(r * 0.7, 0); g.lineTo(0, r); g.lineTo(-r * 0.7, 0);
+    g.closePath(); g.fill();
+    g.restore();
+  }
+
+  function drawPlayer() {
+    var pal = palette();
+    var p = S.player;
+    var pr = proj(0);
+    var x = W / 2 + p.x * laneOffset();
+    var jh = (p.jumpH || 0) * 9;
+    var baseY = pr.y - 6;
+    var bodyH = p.slide > 0 ? 34 : 58;
+    var bodyW = 30;
+    var y = baseY - jh;
+    var col = RR.cosmetics.playerColor || pal.accent;
+    var trail = RR.cosmetics.trailColor || pal.glow;
+    // trail
+    g.save();
+    g.globalAlpha = 0.5;
+    for (var i = 1; i <= 5; i++) {
+      g.fillStyle = trail; g.globalAlpha = 0.10 * (6 - i);
+      g.beginPath();
+      g.ellipse(x, y + bodyH * 0.3 + i * 6, bodyW * 0.5 * (1 - i * 0.08), 7, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+    g.restore();
+    // body
+    g.save();
+    g.fillStyle = col;
+    g.shadowColor = col; g.shadowBlur = 18;
+    roundRect(x - bodyW / 2, y - bodyH, bodyW, bodyH, 7);
+    g.fill();
+    // dimension glow ring when phased
+    if (S.dimension === 'umbra') {
+      g.strokeStyle = pal.glow; g.lineWidth = 3; g.globalAlpha = 0.8;
+      g.beginPath(); g.arc(x, y - bodyH * 0.5, bodyW, 0, Math.PI * 2); g.stroke();
+    }
+    // shield bubble
+    if (S.shield) {
+      g.strokeStyle = '#8effd1'; g.lineWidth = 3; g.globalAlpha = 0.7;
+      g.beginPath(); g.arc(x, y - bodyH * 0.5, bodyW * 1.15, 0, Math.PI * 2); g.stroke();
+    }
+    g.restore();
+  }
+
+  function drawParticles() {
+    for (var i = 0; i < S.particles.length; i++) {
+      var p = S.particles[i];
+      g.globalAlpha = Math.max(0, p.life / p.max);
+      g.fillStyle = p.color;
+      g.beginPath(); g.arc(p.x, p.y, p.r, 0, Math.PI * 2); g.fill();
+    }
+    g.globalAlpha = 1;
+  }
+
+  function render() {
+    clearSky();
+    drawRoad();
+    // sort far->near
+    var ents = [];
+    S.obstacles.forEach(function (o) { ents.push({ z: o.z, kind: 'o', e: o }); });
+    S.shards.forEach(function (s) { ents.push({ z: s.z, kind: 's', e: s }); });
+    ents.sort(function (a, b) { return b.z - a.z; });
+    ents.forEach(function (it) { it.kind === 'o' ? drawObstacle(it.e) : drawShard(it.e); });
+    drawPlayer();
+    drawParticles();
+    // module render hooks (powerups, etc.)
+    for (var i = 0; i < RR.renderHooks.length; i++) {
+      try { RR.renderHooks[i](g, S, cam); } catch (e) {}
+    }
+    drawHUD();
+  }
+
+  function drawHUD() {
+    var pal = palette();
+    g.save();
+    g.textBaseline = 'top';
+    // score
+    g.fillStyle = pal.text; g.font = '700 clamp(20px,5vw,34px) system-ui, sans-serif';
+    g.fillText(Math.floor(S.score).toLocaleString(), 18, 16);
+    g.font = '600 13px system-ui, sans-serif'; g.globalAlpha = 0.7;
+    g.fillText('BEST ' + S.best.toLocaleString(), 18, 56); g.globalAlpha = 1;
+    // shards (run)
+    g.textAlign = 'right';
+    g.font = '700 clamp(16px,4vw,24px) system-ui, sans-serif';
+    g.fillStyle = pal.shard; g.shadowColor = pal.shard; g.shadowBlur = 10;
+    g.fillText('◆ ' + S.shardsRun, W - 18, 18); g.shadowBlur = 0;
+    g.textAlign = 'left';
+    // combo
+    if (S.combo > 1) {
+      g.textAlign = 'center';
+      g.fillStyle = pal.accent;
+      g.font = '800 clamp(22px,6vw,40px) system-ui, sans-serif';
+      g.globalAlpha = Math.min(1, S.comboTimer);
+      g.fillText('x' + S.multiplier.toFixed(1) + '  COMBO ' + S.combo, W / 2, 22);
+      g.globalAlpha = 1; g.textAlign = 'left';
+    }
+    // charge meter
+    var cw = Math.min(W - 36, 320), cx = (W - cw) / 2, cy = H - 30;
+    g.fillStyle = 'rgba(0,0,0,0.25)'; roundRect(cx, cy, cw, 12, 6); g.fill();
+    var cg = g.createLinearGradient(cx, 0, cx + cw, 0);
+    cg.addColorStop(0, pal.glow); cg.addColorStop(1, pal.accent);
+    g.fillStyle = cg; roundRect(cx, cy, cw * S.charge, 12, 6); g.fill();
+    if (S.riftLock > 0) { g.fillStyle = 'rgba(255,60,60,0.5)'; roundRect(cx, cy, cw, 12, 6); g.fill(); }
+    g.fillStyle = pal.text; g.globalAlpha = 0.65; g.font = '600 11px system-ui';
+    g.textAlign = 'center'; g.fillText('RIFT ENERGY — hold SPACE / touch-hold', W / 2, cy - 16);
+    g.globalAlpha = 1; g.restore();
+  }
+
+  function roundRect(x, y, w, h, r) {
+    if (w < 0) { x += w; w = -w; }
+    r = Math.min(r, w / 2, h / 2);
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+
+  // ----- main loop ----------------------------------------------------------
+  var last = 0;
+  function frame(ts) {
+    var dt = last ? Math.min(0.05, (ts - last) / 1000) : 0.016;
+    last = ts;
+    update(dt);
+    render();
+    requestAnimationFrame(frame);
+  }
+
+  // ----- bootstrap ----------------------------------------------------------
+  function resize() {
+    DPR = Math.min(2, window.devicePixelRatio || 1);
+    W = cv.clientWidth; H = cv.clientHeight;
+    cv.width = W * DPR; cv.height = H * DPR;
+    g.setTransform(DPR, 0, 0, DPR, 0, 0);
+    S.W = W; S.H = H;
+  }
+
+  RR.boot = function () {
+    cv = document.getElementById('game');
+    g = cv.getContext('2d');
+    RR.ctx = g; RR.canvas = cv;
+    resize();
+    window.addEventListener('resize', resize);
+    bindTouch(cv);
+    RR.emit('ready', {});
+    requestAnimationFrame(frame);
+  };
+
+  RR.LANES = LANES;
+  RR.getBest = getBest;
+  RR.getBankShards = function () { return meta() && meta().getBankShards ? meta().getBankShards() : LS.get('bank', 0); };
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', RR.boot);
+  } else { RR.boot(); }
+})();
+
+</script>
+
+<!-- meta.js -->
+<script>
+/* ============================================================================
+ * RIFTRUNNER — meta.js
+ * Persistence + progression module.
+ *
+ * Plugs into the existing window.RR namespace (created by core.js). Provides
+ * RR.meta as the persistence override that core.js prefers over its built-in
+ * localStorage fallback, plus a daily-challenge system and a local top-10
+ * leaderboard.
+ *
+ * Design rules honored here:
+ *   - Every localStorage access is wrapped in try/catch. We NEVER throw.
+ *   - If storage is unavailable, all state lives in an in-memory mirror so the
+ *     game still behaves correctly for the current session.
+ *   - The sandbox may forbid Date.now() and even `new Date()`. We only ever
+ *     touch dates inside try/catch and fall back to a stored day counter.
+ *   - Storage keys reuse core's conventions: 'best' and 'bank' match the keys
+ *     core's fallback writes, so progress is shared seamlessly. All keys are
+ *     stored under the 'rr_' prefix by the LS helper below.
+ *
+ * Vanilla JS, ES5/ES2015, single IIFE. No script tags, no other files touched.
+ * ========================================================================== */
+
+(function () {
+  'use strict';
+
+  var RR = window.RR = window.RR || {};
+
+  // ----- defensive localStorage helper + in-memory mirror ------------------
+  // mem always holds the authoritative value for this session; LS is a
+  // best-effort persistent backing store that may silently no-op.
+  var mem = {};
+  var LS = {
+    get: function (k, d) {
+      if (mem.hasOwnProperty(k)) return mem[k];
+      try {
+        var v = localStorage.getItem('rr_' + k);
+        var parsed = v == null ? d : JSON.parse(v);
+        mem[k] = parsed;
+        return parsed;
+      } catch (e) { return d; }
+    },
+    set: function (k, v) {
+      mem[k] = v; // memory mirror first — this can never fail
+      try { localStorage.setItem('rr_' + k, JSON.stringify(v)); } catch (e) {}
+    }
+  };
+
+  // ----- daily-challenge definitions ---------------------------------------
+  // A fixed rotating list. Each entry: kind drives which event advances it.
+  //   track: 'rift' (umbra phases) | 'shard' | 'score' | 'combo'
+  //   goal : target value;  reward: shards granted once when met.
+  var CHALLENGES = [
+    { id: 'phase',  track: 'rift',  goal: 50,    reward: 200, label: 'Phase {g} times' },
+    { id: 'void',   track: 'shard', goal: 80,    reward: 250, label: 'Collect {g} void shards' },
+    { id: 'score',  track: 'score', goal: 12000, reward: 300, label: 'Reach {g} score' },
+    { id: 'combo',  track: 'combo', goal: 8,     reward: 220, label: 'Hit a x{g} combo' },
+    { id: 'lumen',  track: 'shard', goal: 60,    reward: 240, label: 'Collect {g} void shards' }
+  ];
+
+  // ----- lifetime stats ----------------------------------------------------
+  // { runs, totalShards, bestCombo, totalDistance }
+  var stats = LS.get('stats', null);
+  if (!stats || typeof stats !== 'object') {
+    stats = { runs: 0, totalShards: 0, bestCombo: 0, totalDistance: 0 };
+  }
+  function saveStats() { LS.set('stats', stats); }
+
+  // ----- daily state -------------------------------------------------------
+  // Persisted shape:
+  //   { stamp: <string>, index: <int>, progress: <int>, done: <bool>,
+  //     bestComboToday: <int> }
+  var daily = LS.get('daily', null);
+
+  // Compute today's "stamp". Guarded because new Date()/toDateString() may be
+  // forbidden in some sandboxes. On failure we return null and keep whatever
+  // challenge is already active (no rotation that day).
+  function todayStamp() {
+    try { return new Date().toDateString(); } catch (e) { return null; }
+  }
+
+  // Pick / advance the daily challenge when the day changes.
+  function ensureDaily() {
+    if (!daily || typeof daily !== 'object') {
+      // First ever run: start at challenge 0.
+      daily = { stamp: null, index: 0, progress: 0, done: false, bestComboToday: 0 };
+    }
+    var stamp = todayStamp();
+    if (stamp == null) {
+      // Dates unavailable — keep current challenge, but make sure it's valid.
+      if (daily.stamp == null) daily.stamp = LS.get('dayCounter', 'day0');
+      return;
+    }
+    if (daily.stamp !== stamp) {
+      // New day: rotate to the next challenge and reset progress.
+      var nextIndex;
+      if (daily.stamp == null) {
+        nextIndex = daily.index || 0; // very first assignment keeps current pick
+      } else {
+        nextIndex = ((daily.index || 0) + 1) % CHALLENGES.length;
+      }
+      daily = {
+        stamp: stamp,
+        index: nextIndex,
+        progress: 0,
+        done: false,
+        bestComboToday: 0
+      };
+      saveDaily();
+    }
+  }
+  function saveDaily() { LS.set('daily', daily); }
+  function currentChallenge() { return CHALLENGES[(daily && daily.index) || 0]; }
+
+  ensureDaily();
+
+  // Grant the reward exactly once when the goal is first reached.
+  function maybeComplete() {
+    if (daily.done) return;
+    var c = currentChallenge();
+    if (daily.progress >= c.goal) {
+      daily.done = true;
+      addShards(c.reward); // reward flows into the spendable bank
+      saveDaily();
+    }
+  }
+
+  // ----- core persistence overrides (RR.meta contract) ---------------------
+  function getBest() { return LS.get('best', 0) || 0; }
+  function setBest(n) { n = +n || 0; if (n > getBest()) LS.set('best', n); }
+
+  function getBankShards() { return LS.get('bank', 0) || 0; }
+  function addShards(n) {
+    n = +n || 0;
+    if (!n) return;
+    LS.set('bank', Math.max(0, getBankShards() + n));
+  }
+  // Deduct from the bank if affordable; return whether the purchase succeeded.
+  function spendShards(n) {
+    n = +n || 0;
+    if (n <= 0) return true;
+    var bal = getBankShards();
+    if (bal < n) return false;
+    LS.set('bank', bal - n);
+    return true;
+  }
+
+  function getStats() {
+    return {
+      runs: stats.runs,
+      totalShards: stats.totalShards,
+      bestCombo: stats.bestCombo,
+      totalDistance: stats.totalDistance
+    };
+  }
+
+  // Short human-readable progress string for the daily challenge.
+  function getDailyText() {
+    ensureDaily();
+    var c = currentChallenge();
+    var label = c.label.replace('{g}', c.goal);
+    var shown = Math.min(daily.progress, c.goal);
+    var tail = daily.done ? 'DONE ◆ +' + c.reward + ' earned'
+                          : shown + '/' + c.goal + ' ◆ +' + c.reward + ' reward';
+    return 'Daily: ' + label + ' — ' + tail;
+  }
+
+  // ----- local leaderboard (top 10) ----------------------------------------
+  function getLeaderboard() {
+    var lb = LS.get('leaderboard', []);
+    return (lb && lb.length) ? lb.slice() : [];
+  }
+  function insertScore(score) {
+    score = +score || 0;
+    var lb = getLeaderboard();
+    var dateStr;
+    try { dateStr = new Date().toDateString(); } catch (e) { dateStr = ''; }
+    lb.push({ score: score, date: dateStr });
+    lb.sort(function (a, b) { return b.score - a.score; });
+    if (lb.length > 10) lb = lb.slice(0, 10);
+    LS.set('leaderboard', lb);
+  }
+
+  // ----- event wiring: advance daily progress + track stats ----------------
+  // 'rift' — count phases INTO umbra only.
+  RR.on('rift', function (p) {
+    if (!p || p.dim !== 'umbra') return;
+    ensureDaily();
+    if (currentChallenge().track === 'rift' && !daily.done) {
+      daily.progress++; saveDaily(); maybeComplete();
+    }
+  });
+
+  // 'shard' — count collected shards (by dim; here all dims count toward goal).
+  RR.on('shard', function (p) {
+    if (!p) return;
+    ensureDaily();
+    if (currentChallenge().track === 'shard' && !daily.done) {
+      daily.progress++; saveDaily(); maybeComplete();
+    }
+  });
+
+  // 'dodge' — track best combo reached this run/day (and lifetime).
+  RR.on('dodge', function (p) {
+    if (!p) return;
+    var combo = +p.combo || 0;
+    ensureDaily();
+    if (combo > daily.bestComboToday) {
+      daily.bestComboToday = combo;
+      if (currentChallenge().track === 'combo' && !daily.done) {
+        daily.progress = combo; saveDaily(); maybeComplete();
+      } else {
+        saveDaily();
+      }
+    }
+    if (combo > stats.bestCombo) { stats.bestCombo = combo; saveStats(); }
+  });
+
+  // 'gameover' — finalize the run: score goal check, leaderboard, stats.
+  RR.on('gameover', function (p) {
+    p = p || {};
+    var score = +p.score || 0;
+    var shards = +p.shards || 0;
+
+    ensureDaily();
+    // Score-based daily: take the best score seen.
+    if (currentChallenge().track === 'score' && !daily.done) {
+      if (score > daily.progress) { daily.progress = score; saveDaily(); }
+      maybeComplete();
+    }
+
+    // Lifetime stats. totalDistance approximated from score (1 unit ≈ 1).
+    stats.runs++;
+    stats.totalShards += shards;
+    stats.totalDistance += score;
+    saveStats();
+
+    // Best score (in case core didn't already persist it via setBest).
+    if (score > getBest()) setBest(score);
+
+    // Leaderboard insert.
+    insertScore(score);
+  });
+
+  // ----- publish RR.meta ---------------------------------------------------
+  RR.meta = {
+    // core persistence override contract
+    getBest: getBest,
+    setBest: setBest,
+    addShards: addShards,
+    getBankShards: getBankShards,
+    // shop / UI
+    spendShards: spendShards,
+    getStats: getStats,
+    getDailyText: getDailyText,
+    // leaderboard
+    getLeaderboard: getLeaderboard
+  };
+})();
+
+</script>
+
+<!-- audio.js -->
+<script>
+/* ============================================================================
+ * RIFTRUNNER — audio.js
+ * Fully self-contained WebAudio module. NO files, NO libraries, NO network.
+ * Everything (music bed + SFX) is synthesized live: oscillators, noise buffers,
+ * biquad filters and gain envelopes. Plugs into the window.RR event bus.
+ *
+ * Public API (also no-ops safely if WebAudio is unavailable):
+ *   RR.audio.setVolume(v)   set master volume 0..1 (also writes RR.config)
+ *   RR.audio.mute()         silence without losing the stored volume
+ *   RR.audio.unmute()       restore stored volume
+ *   RR.audio.isReady()      true once an AudioContext is live
+ *
+ * Design notes:
+ *   - The AudioContext is created lazily (browsers require a user gesture), on
+ *     the first 'start' event or the first window pointerdown/keydown.
+ *   - Master volume is re-read from RR.config.masterVolume every time we touch
+ *     the master gain, so runtime volume changes are always respected.
+ *   - 'umbra' (Shadow) bends the music darker/wetter (lower filter, detune);
+ *     'lumen' (Bright) opens it back up.
+ * ========================================================================== */
+
+(function () {
+  'use strict';
+
+  var RR = window.RR = window.RR || {};
+
+  // ---- internal state -------------------------------------------------------
+  var ctx = null;            // AudioContext (lazy)
+  var master = null;         // master GainNode -> destination
+  var musicGain = null;      // music bed sub-bus
+  var musicFilter = null;    // shared lowpass that the rift bends
+  var musicTimer = null;     // setInterval handle for the step sequencer
+  var step = 0;              // sequencer position
+  var muted = false;
+  var lastVol = 0.8;         // remembered volume for mute/unmute
+  var unavailable = false;   // set true if WebAudio init fails — everything no-ops
+
+  // Synthwave-ish bass arpeggio (A minor-ish), in Hz. ~120 BPM, 8 steps/bar.
+  var BPM = 120;
+  var ARP = [110.0, 164.81, 220.0, 164.81, 130.81, 196.0, 261.63, 196.0]; // A2 E3 A3 E3 C3 G3 C4 G3
+  var PAD = [220.0, 261.63, 329.63]; // A3 C4 E4 pad chord
+
+  // ---- helpers --------------------------------------------------------------
+  function now() { return ctx ? ctx.currentTime : 0; }
+
+  function readVol() {
+    var v = (RR.config && typeof RR.config.masterVolume === 'number') ? RR.config.masterVolume : 0.8;
+    return Math.max(0, Math.min(1, v));
+  }
+
+  // Apply current config volume to the master gain (unless muted).
+  function applyMasterVolume() {
+    if (!master) return;
+    var v = muted ? 0 : readVol();
+    try { master.gain.setTargetAtTime(v, now(), 0.02); } catch (e) { master.gain.value = v; }
+  }
+
+  // Create a short white-noise buffer (reused for whooshes/impacts).
+  var noiseBuf = null;
+  function noise() {
+    if (noiseBuf) return noiseBuf;
+    var len = ctx.sampleRate * 1.0;
+    noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+    var d = noiseBuf.getChannelData(0);
+    for (var i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
+    return noiseBuf;
+  }
+
+  // ---- lazy context creation ------------------------------------------------
+  function ensureCtx() {
+    if (unavailable) return false;
+    if (ctx) { if (ctx.state === 'suspended') { try { ctx.resume(); } catch (e) {} } return true; }
+    try {
+      var AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) { unavailable = true; return false; }
+      ctx = new AC();
+      master = ctx.createGain();
+      master.connect(ctx.destination);
+      // music sub-bus: dedicated lowpass the rift can bend + gain for fades
+      musicFilter = ctx.createBiquadFilter();
+      musicFilter.type = 'lowpass';
+      musicFilter.frequency.value = 1400;
+      musicFilter.Q.value = 0.7;
+      musicGain = ctx.createGain();
+      musicGain.gain.value = 0; // raised when music starts
+      musicFilter.connect(musicGain);
+      musicGain.connect(master);
+      applyMasterVolume();
+      return true;
+    } catch (e) {
+      unavailable = true; ctx = null;
+      return false;
+    }
+  }
+
+  // ---- one quick voice (osc + gain envelope) --------------------------------
+  function blip(opts) {
+    if (!ensureCtx()) return;
+    var t = now();
+    var o = ctx.createOscillator();
+    var gn = ctx.createGain();
+    o.type = opts.type || 'sine';
+    o.frequency.setValueAtTime(opts.f0, t);
+    if (opts.f1 != null) o.frequency.exponentialRampToValueAtTime(Math.max(1, opts.f1), t + opts.dur);
+    if (opts.detune) o.detune.value = opts.detune;
+    var peak = opts.gain == null ? 0.3 : opts.gain;
+    gn.gain.setValueAtTime(0.0001, t);
+    gn.gain.exponentialRampToValueAtTime(peak, t + (opts.attack || 0.005));
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + opts.dur);
+    var tail = gn;
+    if (opts.filter) {
+      var f = ctx.createBiquadFilter();
+      f.type = opts.filter.type || 'lowpass';
+      f.frequency.setValueAtTime(opts.filter.f0, t);
+      if (opts.filter.f1 != null) f.frequency.exponentialRampToValueAtTime(Math.max(1, opts.filter.f1), t + opts.dur);
+      o.connect(f); f.connect(gn);
+    } else {
+      o.connect(gn);
+    }
+    gn.connect(master);
+    o.start(t); o.stop(t + opts.dur + 0.02);
+  }
+
+  // ---- noise whoosh (filtered sweep) ----------------------------------------
+  function whoosh(opts) {
+    if (!ensureCtx()) return;
+    var t = now();
+    var src = ctx.createBufferSource();
+    src.buffer = noise();
+    var f = ctx.createBiquadFilter();
+    f.type = opts.type || 'bandpass';
+    f.Q.value = opts.Q || 1.2;
+    f.frequency.setValueAtTime(opts.f0, t);
+    f.frequency.exponentialRampToValueAtTime(Math.max(40, opts.f1), t + opts.dur);
+    var gn = ctx.createGain();
+    var peak = opts.gain == null ? 0.25 : opts.gain;
+    gn.gain.setValueAtTime(0.0001, t);
+    gn.gain.exponentialRampToValueAtTime(peak, t + (opts.attack || 0.03));
+    gn.gain.exponentialRampToValueAtTime(0.0001, t + opts.dur);
+    src.connect(f); f.connect(gn); gn.connect(master);
+    src.start(t); src.stop(t + opts.dur + 0.02);
+  }
+
+  // ---- music bed: layered bass arp + pad, driven by a step sequencer --------
+  function musicTick() {
+    if (!ctx) return;
+    var t = now();
+    var beat = 60 / BPM / 2; // eighth-note duration
+
+    // Bass arp note routed through the bendable music filter.
+    var bf = ARP[step % ARP.length];
+    var o = ctx.createOscillator();
+    var g = ctx.createGain();
+    o.type = 'sawtooth';
+    o.frequency.setValueAtTime(bf, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.22, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + beat * 0.9);
+    o.connect(g); g.connect(musicFilter);
+    o.start(t); o.stop(t + beat);
+
+    // Soft pad chord swells once per bar (every 8 steps).
+    if (step % 8 === 0) {
+      for (var i = 0; i < PAD.length; i++) {
+        var po = ctx.createOscillator();
+        var pg = ctx.createGain();
+        po.type = 'triangle';
+        po.frequency.setValueAtTime(PAD[i], t);
+        po.detune.value = (i - 1) * 4; // gentle chorus spread
+        pg.gain.setValueAtTime(0.0001, t);
+        pg.gain.exponentialRampToValueAtTime(0.05, t + beat * 2);
+        pg.gain.exponentialRampToValueAtTime(0.0001, t + beat * 7);
+        po.connect(pg); pg.connect(musicFilter);
+        po.start(t); po.stop(t + beat * 8);
+      }
+    }
+
+    // Light kick on the downbeats for drive.
+    if (step % 4 === 0) {
+      blip({ type: 'sine', f0: 120, f1: 45, dur: 0.16, gain: 0.4, attack: 0.004 });
+    }
+    step++;
+  }
+
+  function startMusic() {
+    if (!ensureCtx()) return;
+    step = 0;
+    applyMasterVolume();
+    // raise the music sub-bus smoothly
+    try { musicGain.gain.cancelScheduledValues(now()); } catch (e) {}
+    musicGain.gain.setTargetAtTime(0.5, now(), 0.4);
+    if (musicTimer) clearInterval(musicTimer);
+    var stepMs = (60 / BPM / 2) * 1000;
+    musicTimer = setInterval(musicTick, stepMs);
+    musicTick(); // play first step immediately
+  }
+
+  function stopMusic(fadeSec) {
+    if (!ctx || !musicGain) return;
+    var f = fadeSec == null ? 0.8 : fadeSec;
+    try {
+      musicGain.gain.cancelScheduledValues(now());
+      musicGain.gain.setValueAtTime(musicGain.gain.value, now());
+      musicGain.gain.setTargetAtTime(0.0001, now(), f / 3);
+    } catch (e) {}
+    if (musicTimer) {
+      var handle = musicTimer; musicTimer = null;
+      setTimeout(function () { clearInterval(handle); }, (f + 0.2) * 1000);
+    }
+  }
+
+  // ---- rift: bend the music filter/detune per dimension ---------------------
+  function applyDimension(dim) {
+    if (!ctx || !musicFilter) return;
+    var t = now();
+    if (dim === 'umbra') {
+      // darker + wetter: clamp highs down
+      try { musicFilter.frequency.setTargetAtTime(520, t, 0.25); } catch (e) {}
+      try { musicFilter.Q.setTargetAtTime(3.0, t, 0.25); } catch (e) {}
+    } else {
+      // bright + open
+      try { musicFilter.frequency.setTargetAtTime(1600, t, 0.25); } catch (e) {}
+      try { musicFilter.Q.setTargetAtTime(0.7, t, 0.25); } catch (e) {}
+    }
+  }
+
+  // ---- event wiring ---------------------------------------------------------
+  RR.on('ready', function () { /* defer context to first gesture/start */ });
+
+  RR.on('start', function () {
+    if (!ensureCtx()) return;
+    applyDimension('lumen');
+    startMusic();
+  });
+
+  RR.on('rift', function (d) {
+    if (!ensureCtx()) return;
+    var dim = d && d.dim === 'umbra' ? 'umbra' : 'lumen';
+    // swooshy filter-sweep phase sound — direction depends on dimension
+    if (dim === 'umbra') {
+      whoosh({ type: 'lowpass', f0: 3200, f1: 220, Q: 1.0, dur: 0.5, gain: 0.3 });
+      blip({ type: 'sawtooth', f0: 440, f1: 110, dur: 0.45, gain: 0.18, filter: { f0: 1800, f1: 300 } });
+    } else {
+      whoosh({ type: 'highpass', f0: 300, f1: 3600, Q: 1.0, dur: 0.45, gain: 0.28 });
+      blip({ type: 'sawtooth', f0: 220, f1: 660, dur: 0.4, gain: 0.16, filter: { f0: 600, f1: 3200 } });
+    }
+    applyDimension(dim);
+  });
+
+  RR.on('dodge', function (d) {
+    var combo = (d && d.combo) || 1;
+    // pitch climbs with combo, capped so it never gets shrill
+    var f = 520 + Math.min(combo, 40) * 38;
+    blip({ type: 'square', f0: f, f1: f * 1.5, dur: 0.14, gain: 0.18, attack: 0.004 });
+  });
+
+  RR.on('shard', function (d) {
+    var umbra = d && d.dim === 'umbra';
+    // bright coin/chime: two stacked partials; umbra cooler, lumen warmer
+    var base = umbra ? 1320 : 990;
+    var type = umbra ? 'triangle' : 'sine';
+    blip({ type: type, f0: base, dur: 0.18, gain: 0.22, attack: 0.003 });
+    blip({ type: type, f0: base * 1.5, dur: 0.22, gain: 0.14, attack: 0.003 });
+  });
+
+  RR.on('jump', function () {
+    whoosh({ type: 'bandpass', f0: 400, f1: 1700, Q: 1.4, dur: 0.22, gain: 0.18 });
+  });
+
+  RR.on('slide', function () {
+    whoosh({ type: 'lowpass', f0: 900, f1: 180, Q: 1.0, dur: 0.3, gain: 0.22 });
+  });
+
+  RR.on('crash', function () {
+    if (!ensureCtx()) return;
+    // impact: noise burst + descending detuned tone
+    whoosh({ type: 'lowpass', f0: 1800, f1: 60, Q: 0.8, dur: 0.5, gain: 0.5 });
+    blip({ type: 'sawtooth', f0: 220, f1: 40, dur: 0.7, gain: 0.3, detune: 0 });
+    blip({ type: 'sawtooth', f0: 220, f1: 40, dur: 0.7, gain: 0.25, detune: 18 });
+  });
+
+  RR.on('gameover', function () {
+    stopMusic(1.0);
+  });
+
+  // ---- mobile/Safari: resume suspended context on first gesture -------------
+  function resumeOnce() {
+    ensureCtx();
+    window.removeEventListener('pointerdown', resumeOnce);
+    window.removeEventListener('keydown', resumeOnce);
+    window.removeEventListener('touchstart', resumeOnce);
+  }
+  window.addEventListener('pointerdown', resumeOnce, { once: true });
+  window.addEventListener('keydown', resumeOnce, { once: true });
+  window.addEventListener('touchstart', resumeOnce, { once: true });
+
+  // ---- public API -----------------------------------------------------------
+  RR.audio = {
+    setVolume: function (v) {
+      if (typeof v === 'number' && isFinite(v)) {
+        v = Math.max(0, Math.min(1, v));
+        if (RR.config) RR.config.masterVolume = v;
+        lastVol = v;
+        if (v > 0) muted = false;
+        applyMasterVolume();
+      }
+    },
+    mute: function () {
+      if (!muted) { lastVol = readVol(); muted = true; applyMasterVolume(); }
+    },
+    unmute: function () {
+      muted = false;
+      if (RR.config && readVol() === 0) RR.config.masterVolume = lastVol || 0.8;
+      applyMasterVolume();
+    },
+    isReady: function () { return !!ctx && !unavailable; }
+  };
+})();
+
+</script>
+
+<!-- powerups.js -->
+<script>
+/* ============================================================================
+ * RIFTRUNNER — powerups.js  (optional module)
+ *
+ * Classic endless-runner power-ups that plug into the core (window.RR) through
+ * the documented extension points. Never throws; degrades gracefully if the
+ * core is missing or older. Self-contained: this module owns its own array of
+ * floating pickups and never relies on the core to spawn them.
+ *
+ * Power-ups (all timed; we track the remaining seconds ourselves):
+ *   - Shield   (8s)  -> state.shield = true  (core consumes it on a crash)
+ *   - Magnet   (7s)  -> state.magnet = true  (core auto-collects nearby shards)
+ *   - Score x2 (8s)  -> state.scoreMult = 2  (restored to prior value on expiry)
+ *   - Jetpack  (4s)  -> state.jetpack = 4    (core decrements & auto-flies)
+ *
+ * Spawn cadence: one pickup roughly every 18-30s of run time, at a random lane
+ * and a random dimension, entering at z ~ 60 and travelling toward the player
+ * at the same speed as obstacles (z -= state.speed * dt). It is collected when
+ * it reaches the player AND the lane matches AND its dimension matches the
+ * active dimension. Pickups in the other dimension render ghosted (dim alpha).
+ * ========================================================================== */
+
+(function () {
+  'use strict';
+
+  // ----- guard: need a usable core -----------------------------------------
+  var RR = window.RR;
+  if (!RR || !RR.on || !RR.updateHooks || !RR.renderHooks) return;
+
+  var LANES = RR.LANES || 3;
+
+  // ----- power-up catalog ---------------------------------------------------
+  // duration : seconds the effect stays active
+  // apply()  : turn the flag on
+  // clear()  : turn the flag off (called when the timer hits zero)
+  // Shield is special: the core may consume it before the timer expires, and we
+  // give it a generous fallback so it isn't held forever if unused.
+  var TYPES = {
+    shield: {
+      label: 'SHIELD', icon: 'U', color: '#8effd1', duration: 8, maxHold: 12,
+      apply: function (s) { s.shield = true; },
+      clear: function (s) { s.shield = false; }
+    },
+    magnet: {
+      label: 'MAGNET', icon: 'M', color: '#ff9d3c', duration: 7,
+      apply: function (s) { s.magnet = true; },
+      clear: function (s) { s.magnet = false; }
+    },
+    mult: {
+      label: 'x2', icon: '2', color: '#ffe04a', duration: 8,
+      // remember the multiplier we replaced so we don't stomp another module's
+      apply: function (s) { mult.prev = (typeof s.scoreMult === 'number') ? s.scoreMult : 1; s.scoreMult = 2; },
+      clear: function (s) { s.scoreMult = (typeof mult.prev === 'number') ? mult.prev : 1; }
+    },
+    jetpack: {
+      label: 'JETPACK', icon: 'J', color: '#7cf7ff', duration: 4,
+      // core owns the countdown; we just (re)arm it. Visual timer mirrors it.
+      apply: function (s) { s.jetpack = 4; },
+      clear: function (s) { /* core decrements s.jetpack to 0 on its own */ }
+    }
+  };
+  var mult = TYPES.mult; // local handle for the prev-multiplier closure
+  var KEYS = ['shield', 'magnet', 'mult', 'jetpack'];
+
+  // ----- module state -------------------------------------------------------
+  var pickups = [];          // floating, uncollected power-ups in the world
+  var active = {};           // type -> remaining seconds of effect
+  var spawnTimer = 0;        // counts down to next spawn
+  var runTime = 0;           // seconds since this run started
+
+  function rnd(a, b) { return a + Math.random() * (b - a); }
+  function scheduleNext() { spawnTimer = rnd(18, 30); }
+
+  function reset() {
+    pickups.length = 0;
+    active = {};
+    runTime = 0;
+    mult.prev = undefined;
+    scheduleNext();
+  }
+
+  // reset all pickups/effects at the start of every run
+  RR.on('start', reset);
+  reset(); // also initialise immediately in case 'start' already fired
+
+  // ----- spawning -----------------------------------------------------------
+  function spawn(state) {
+    var keys = KEYS;
+    var type = keys[(Math.random() * keys.length) | 0];
+    pickups.push({
+      type: type,
+      lane: (Math.random() * LANES) | 0,
+      z: 60 + rnd(-2, 2),
+      dim: Math.random() < 0.5 ? 'lumen' : 'umbra',
+      got: false,
+      id: Math.random()
+    });
+  }
+
+  function grant(type, state) {
+    var def = TYPES[type];
+    if (!def) return;
+    try { def.apply(state); } catch (e) {}
+    // (re)start the visible/effect timer
+    active[type] = def.duration;
+    if (RR.emit) RR.emit('powerup', { type: type });
+  }
+
+  // ----- update hook --------------------------------------------------------
+  // Runs every frame from inside the core's update phase.
+  RR.updateHooks.push(function (dt, state) {
+    if (!state || state.phase !== 'play' || state.paused) return;
+    if (!(dt > 0)) return;
+
+    runTime += dt;
+    var dz = (state.speed || 0) * dt; // match obstacle/shard travel
+
+    // --- spawn cadence ---
+    spawnTimer -= dt;
+    if (spawnTimer <= 0) { spawn(state); scheduleNext(); }
+
+    // --- move pickups & collect ---
+    for (var i = pickups.length - 1; i >= 0; i--) {
+      var pu = pickups[i];
+      pu.z -= dz;
+      // collection window mirrors the core's obstacle/shard window
+      if (!pu.got && pu.z < 0.6 && pu.z > -1 &&
+          pu.lane === state.player.lane && pu.dim === state.dimension) {
+        pu.got = true;
+        grant(pu.type, state);
+        pickups.splice(i, 1);
+        continue;
+      }
+      if (pu.z < -3) pickups.splice(i, 1); // missed; cull behind player
+    }
+
+    // --- tick active effect timers, clear flags on expiry ---
+    for (var k = 0; k < KEYS.length; k++) {
+      var t = KEYS[k];
+      if (active[t] == null) continue;
+
+      if (t === 'jetpack') {
+        // mirror the core-owned countdown so the HUD pip is honest
+        active[t] = Math.max(0, state.jetpack || 0);
+        if (active[t] <= 0) { delete active[t]; }
+        continue;
+      }
+
+      active[t] -= dt;
+
+      if (t === 'shield') {
+        // core may consume the shield (clears state.shield) before time runs
+        // out — drop the pip immediately when that happens.
+        if (!state.shield) { delete active[t]; continue; }
+        // unused shield: keep until maxHold, then retire it so it isn't forever
+        if (active[t] <= TYPES.shield.duration - TYPES.shield.maxHold) {
+          TYPES.shield.clear(state); delete active[t];
+        }
+        continue;
+      }
+
+      if (active[t] <= 0) {
+        try { TYPES[t].clear(state); } catch (e) {}
+        delete active[t];
+      }
+    }
+  });
+
+  // ----- render hook --------------------------------------------------------
+  // Draw floating pickups (world) + active-effect HUD pips (screen).
+  RR.renderHooks.push(function (g, state, cam) {
+    if (!g || !state || !cam) return;
+    var W = state.W || 0;
+
+    // ---------- world: floating power-up pickups ----------
+    // far -> near so nearer ones overdraw
+    var sorted = pickups.slice().sort(function (a, b) { return b.z - a.z; });
+    for (var i = 0; i < sorted.length; i++) {
+      drawPickup(g, state, cam, sorted[i]);
+    }
+
+    // ---------- screen: active-effect timer pips ----------
+    // Top-center-ish, left side around y=90 (score/best HUD owns top-left).
+    var x = 18, y = 90, k, t, def, secs;
+    g.save();
+    g.textBaseline = 'middle';
+    g.font = '700 12px system-ui, sans-serif';
+    for (k = 0; k < KEYS.length; k++) {
+      t = KEYS[k];
+      if (active[t] == null) continue;
+      def = TYPES[t];
+      secs = Math.max(0, Math.ceil(active[t]));
+
+      var pw = 86, ph = 22, r = 6;
+      // pill background
+      g.globalAlpha = 0.85;
+      g.fillStyle = 'rgba(0,0,0,0.35)';
+      roundRect(g, x, y, pw, ph, r); g.fill();
+      // accent edge + glow
+      g.globalAlpha = 1;
+      g.strokeStyle = def.color; g.lineWidth = 1.5;
+      g.shadowColor = def.color; g.shadowBlur = 8;
+      roundRect(g, x, y, pw, ph, r); g.stroke();
+      g.shadowBlur = 0;
+      // icon chip
+      g.fillStyle = def.color;
+      g.beginPath(); g.arc(x + 13, y + ph / 2, 7, 0, Math.PI * 2); g.fill();
+      g.fillStyle = '#05060a';
+      g.textAlign = 'center';
+      g.fillText(def.icon, x + 13, y + ph / 2 + 0.5);
+      // label + remaining seconds
+      g.fillStyle = '#fff'; g.textAlign = 'left';
+      g.fillText(def.label + ' ' + secs + 's', x + 26, y + ph / 2 + 0.5);
+
+      y += ph + 6;
+    }
+    g.restore();
+  });
+
+  // draw a single floating pickup using the core's camera helpers
+  function drawPickup(g, state, cam, pu) {
+    if (pu.got) return;
+    var pr = cam.proj(pu.z);
+    if (!pr || pr.scale <= 0.02) return;
+    var def = TYPES[pu.type]; if (!def) return;
+
+    var ghost = pu.dim !== state.dimension;
+    var x = cam.laneX(pu.lane, pr.scale);
+    // bob it above the road, like shards
+    var y = pr.y - 40 * pr.scale - Math.sin((state.t || 0) * 3 + pu.id * 9) * 5 * pr.scale;
+    var rad = 14 * pr.scale;
+
+    g.save();
+    g.globalAlpha = ghost ? 0.18 : 1;
+    g.translate(x, y);
+
+    // glowing orb
+    g.fillStyle = def.color;
+    g.shadowColor = def.color;
+    g.shadowBlur = ghost ? 0 : 18 * pr.scale;
+    g.beginPath(); g.arc(0, 0, rad, 0, Math.PI * 2); g.fill();
+    // inner core for contrast
+    g.shadowBlur = 0;
+    g.globalAlpha *= 0.9;
+    g.fillStyle = 'rgba(5,6,10,0.85)';
+    g.beginPath(); g.arc(0, 0, rad * 0.62, 0, Math.PI * 2); g.fill();
+    // icon glyph
+    g.fillStyle = def.color;
+    g.textAlign = 'center'; g.textBaseline = 'middle';
+    g.font = '700 ' + Math.max(8, Math.round(rad * 1.1)) + 'px system-ui, sans-serif';
+    g.fillText(def.icon, 0, 0.5);
+    g.restore();
+
+    // label beneath, only when reasonably close & in-dimension
+    if (!ghost && pr.scale > 0.45) {
+      g.save();
+      g.globalAlpha = Math.min(1, (pr.scale - 0.45) * 3);
+      g.fillStyle = (cam.palette && cam.palette.text) || '#fff';
+      g.textAlign = 'center'; g.textBaseline = 'top';
+      g.font = '700 ' + Math.max(9, Math.round(12 * pr.scale)) + 'px system-ui, sans-serif';
+      g.fillText(def.label, x, y + rad + 3);
+      g.restore();
+    }
+  }
+
+  // local rounded-rect (core's is private to its IIFE)
+  function roundRect(g, x, y, w, h, r) {
+    if (w < 0) { x += w; w = -w; }
+    r = Math.min(r, w / 2, h / 2);
+    g.beginPath();
+    g.moveTo(x + r, y);
+    g.arcTo(x + w, y, x + w, y + h, r);
+    g.arcTo(x + w, y + h, x, y + h, r);
+    g.arcTo(x, y + h, x, y, r);
+    g.arcTo(x, y, x + w, y, r);
+    g.closePath();
+  }
+})();
+
+</script>
+
+<!-- cosmetics.js -->
+<script>
+/* ============================================================================
+ * RIFTRUNNER — cosmetics.js
+ * The COSMETIC CATALOG (runner skins, trails, hoverboards) as data, plus the
+ * apply / ownership / equip / crate-roll logic.
+ *
+ * Consumed by: the shop module (reads catalog, calls equip/own/rollCrate)
+ * Read by:     the renderer in core.js, which reads these live and mutable props
+ *              to recolor the runner, its trail, and the hoverboard:
+ *                  RR.cosmetics.playerColor   (CSS color | null = palette default)
+ *                  RR.cosmetics.trailColor    (CSS color | null)
+ *                  RR.cosmetics.boardColor    (CSS color | null)
+ *
+ * Public surface added to window.RR:
+ *   RR.cosmeticsCatalog            array of item objects (see shape below)
+ *   RR.cosmetics.owned             Set of owned item ids (persisted: rr_owned)
+ *   RR.cosmetics.crateOdds         { common, rare, epic, legendary } — TRANSPARENT
+ *   RR.cosmetics.equip(id)         equip item, set color, persist (rr_equipped)
+ *   RR.cosmetics.own(id)           mark owned + persist
+ *   RR.cosmetics.isOwned(id)       -> bool
+ *   RR.cosmetics.rollCrate()       -> a catalog item (flagged .duplicate if owned)
+ *
+ * Item shape:
+ *   { id, name, type:'skin'|'trail'|'board',
+ *     rarity:'common'|'rare'|'epic'|'legendary',
+ *     playerColor?, trailColor?, boardColor?,
+ *     preview  (CSS gradient/color for UI swatches) }
+ *
+ * Everything is defensive: localStorage is always wrapped, nothing throws, and
+ * if storage is unavailable the state simply lives in memory for the session.
+ * ========================================================================== */
+
+(function () {
+  'use strict';
+
+  var RR = window.RR = window.RR || {};
+  // core may not have run yet; keep whatever colors are already set.
+  RR.cosmetics = RR.cosmetics || { playerColor: null, trailColor: null, boardColor: null };
+
+  // ----- neon palette language ---------------------------------------------
+  // Brand anchors: lumen gold, umbra magenta, rift cyan — plus tasteful extras.
+  var GOLD = '#ffcf5c', MAGENTA = '#ff36c8', CYAN = '#7cf7ff';
+  var MINT = '#8effd1', VIOLET = '#9b6bff', EMBER = '#ff7a3c';
+  var ICE = '#bfe9ff', LIME = '#b6ff5c', ROSE = '#ff6b9d', VOID = '#1a0b33';
+
+  function grad(a, b) { return 'linear-gradient(135deg,' + a + ',' + b + ')'; }
+
+  // ----- the catalog --------------------------------------------------------
+  // `starter:true` items are free and owned by default; one per type is equipped
+  // initially so the game looks intentional even with zero purchases.
+  var CATALOG = [
+    // ---- SKINS (runner body color) ----
+    { id: 'skin_default',  name: 'Drifter',        type: 'skin', rarity: 'common',   starter: true, playerColor: null,    preview: grad(GOLD, MAGENTA) },
+    { id: 'skin_lumen',    name: 'Lumen Knight',   type: 'skin', rarity: 'common',                  playerColor: GOLD,    preview: grad(GOLD, '#fff1bd') },
+    { id: 'skin_umbra',    name: 'Umbra Phantom',  type: 'skin', rarity: 'rare',                    playerColor: MAGENTA, preview: grad(MAGENTA, VOID) },
+    { id: 'skin_glacier',  name: 'Glacier',        type: 'skin', rarity: 'rare',                    playerColor: ICE,     preview: grad(ICE, CYAN) },
+    { id: 'skin_prism',    name: 'Prism Walker',   type: 'skin', rarity: 'legendary',               playerColor: VIOLET,  preview: 'linear-gradient(135deg,' + GOLD + ',' + MAGENTA + ',' + CYAN + ')' },
+
+    // ---- TRAILS (motion trail color) ----
+    { id: 'trail_default', name: 'Vapor',          type: 'trail', rarity: 'common',   starter: true, trailColor: null,    preview: grad('#fff1bd', CYAN) },
+    { id: 'trail_cyan',    name: 'Rift Wake',      type: 'trail', rarity: 'common',                  trailColor: CYAN,    preview: grad(CYAN, '#3aa0ff') },
+    { id: 'trail_ember',   name: 'Ember Streak',   type: 'trail', rarity: 'rare',                    trailColor: EMBER,   preview: grad(EMBER, GOLD) },
+    { id: 'trail_mint',    name: 'Aurora',         type: 'trail', rarity: 'epic',                    trailColor: MINT,    preview: grad(MINT, CYAN) },
+    { id: 'trail_rose',    name: 'Stardust',       type: 'trail', rarity: 'legendary',               trailColor: ROSE,    preview: 'linear-gradient(135deg,' + ROSE + ',' + VIOLET + ',' + CYAN + ')' },
+
+    // ---- BOARDS (hoverboard color) ----
+    { id: 'board_default', name: 'Standard Issue', type: 'board', rarity: 'common',   starter: true, boardColor: null,    preview: grad('#3a4a66', CYAN) },
+    { id: 'board_gold',    name: 'Sunforged',      type: 'board', rarity: 'rare',                    boardColor: GOLD,    preview: grad(GOLD, EMBER) },
+    { id: 'board_lime',    name: 'Toxic Glide',    type: 'board', rarity: 'epic',                    boardColor: LIME,    preview: grad(LIME, MINT) },
+    { id: 'board_void',    name: 'Voidrunner',     type: 'board', rarity: 'legendary',               boardColor: VIOLET,  preview: grad(VIOLET, MAGENTA) }
+  ];
+  RR.cosmeticsCatalog = CATALOG;
+
+  function byId(id) {
+    for (var i = 0; i < CATALOG.length; i++) if (CATALOG[i].id === id) return CATALOG[i];
+    return null;
+  }
+
+  // ----- defensive persistence ---------------------------------------------
+  // Never throws. Falls back to in-memory state if localStorage is unavailable.
+  function lsGet(key) {
+    try { return localStorage.getItem(key); } catch (e) { return null; }
+  }
+  function lsSet(key, value) {
+    try { localStorage.setItem(key, value); } catch (e) { /* keep state in memory */ }
+  }
+
+  // ----- ownership ----------------------------------------------------------
+  var owned = new Set();
+  // starter items are ALWAYS owned, regardless of (or before) storage.
+  CATALOG.forEach(function (it) { if (it.starter) owned.add(it.id); });
+
+  function loadOwned() {
+    var raw = lsGet('rr_owned');
+    if (!raw) return;
+    try {
+      var arr = JSON.parse(raw);
+      if (Array.isArray(arr)) arr.forEach(function (id) { if (byId(id)) owned.add(id); });
+    } catch (e) { /* corrupt blob — ignore, starters still owned */ }
+  }
+  function saveOwned() {
+    var arr = [];
+    owned.forEach(function (id) { arr.push(id); });
+    try { lsSet('rr_owned', JSON.stringify(arr)); } catch (e) {}
+  }
+
+  function isOwned(id) { return owned.has(id); }
+  function own(id) {
+    if (!byId(id)) return false;
+    owned.add(id);
+    saveOwned();
+    return true;
+  }
+
+  // ----- equip --------------------------------------------------------------
+  // equipped: one item id per type. Persisted as a small map in rr_equipped.
+  var equipped = { skin: null, trail: null, board: null };
+
+  function applyItem(item) {
+    if (!item) return;
+    // Only the property relevant to the type is touched; null restores default.
+    if (item.type === 'skin')  RR.cosmetics.playerColor = item.playerColor != null ? item.playerColor : null;
+    if (item.type === 'trail') RR.cosmetics.trailColor  = item.trailColor  != null ? item.trailColor  : null;
+    if (item.type === 'board') RR.cosmetics.boardColor  = item.boardColor  != null ? item.boardColor  : null;
+  }
+
+  function equip(id) {
+    var item = byId(id);
+    if (!item) return false;
+    // can't equip what you don't own (auto-grant starters as a courtesy).
+    if (!owned.has(id)) { if (item.starter) owned.add(id); else return false; }
+    equipped[item.type] = id;
+    applyItem(item);
+    saveEquipped();
+    return true;
+  }
+
+  function saveEquipped() {
+    try { lsSet('rr_equipped', JSON.stringify(equipped)); } catch (e) {}
+  }
+  function loadEquipped() {
+    var raw = lsGet('rr_equipped');
+    if (raw) {
+      try {
+        var m = JSON.parse(raw);
+        if (m && typeof m === 'object') {
+          ['skin', 'trail', 'board'].forEach(function (t) {
+            if (m[t] && byId(m[t])) equipped[t] = m[t];
+          });
+        }
+      } catch (e) { /* ignore corrupt blob */ }
+    }
+    // default any unset type to its starter so appearance is always defined.
+    ['skin', 'trail', 'board'].forEach(function (t) {
+      if (!equipped[t]) {
+        for (var i = 0; i < CATALOG.length; i++) {
+          if (CATALOG[i].type === t && CATALOG[i].starter) { equipped[t] = CATALOG[i].id; break; }
+        }
+      }
+    });
+  }
+
+  // re-apply all equipped items to RR.cosmetics (used on load + 'ready' net).
+  function applyEquipped() {
+    ['skin', 'trail', 'board'].forEach(function (t) {
+      if (equipped[t]) applyItem(byId(equipped[t]));
+    });
+  }
+
+  // ----- crate roll ---------------------------------------------------------
+  // TRANSPARENCY IS MANDATORY: these exact odds are exposed for the shop to
+  // display to players. They sum to 1.00.
+  var crateOdds = { common: 0.60, rare: 0.27, epic: 0.10, legendary: 0.03 };
+
+  function pickRarity() {
+    var r = Math.random();           // allowed; never Date.now()/new Date()
+    var acc = 0;
+    var order = ['common', 'rare', 'epic', 'legendary'];
+    for (var i = 0; i < order.length; i++) {
+      acc += crateOdds[order[i]];
+      if (r < acc) return order[i];
+    }
+    return 'common'; // float-rounding safety net
+  }
+
+  function rollCrate() {
+    var rarity = pickRarity();
+    var pool = CATALOG.filter(function (it) { return it.rarity === rarity; });
+    // fall back to the whole catalog if a tier somehow has no items.
+    if (!pool.length) pool = CATALOG.slice();
+    var item = pool[(Math.random() * pool.length) | 0];
+
+    if (isOwned(item.id)) {
+      // Dupe: do NOT re-add; flag so the shop converts it to a shard refund.
+      // Return a shallow copy so the flag never leaks onto the catalog object.
+      var copy = {};
+      for (var k in item) if (item.hasOwnProperty(k)) copy[k] = item[k];
+      copy.duplicate = true;
+      return copy;
+    }
+    // New unlock: grant + persist before returning.
+    own(item.id);
+    return item;
+  }
+
+  // ----- wire up the public API --------------------------------------------
+  RR.cosmetics.owned     = owned;
+  RR.cosmetics.crateOdds = crateOdds;
+  RR.cosmetics.equipped  = equipped;       // handy for shop "currently equipped" UI
+  RR.cosmetics.isOwned   = isOwned;
+  RR.cosmetics.own       = own;
+  RR.cosmetics.equip     = equip;
+  RR.cosmetics.rollCrate = rollCrate;
+
+  // ----- boot ---------------------------------------------------------------
+  // Load persisted state and apply equipped cosmetics immediately so they take
+  // effect on script load (renderer reads RR.cosmetics live).
+  loadOwned();
+  loadEquipped();
+  applyEquipped();
+
+  // Safety net: if core constructs/resets RR.cosmetics after us, re-apply on
+  // 'ready'. RR.on may not exist if cosmetics.js loads before core.js.
+  if (typeof RR.on === 'function') {
+    RR.on('ready', function () {
+      // core's freshState doesn't touch RR.cosmetics, but be safe regardless.
+      RR.cosmetics.owned     = owned;
+      RR.cosmetics.crateOdds = crateOdds;
+      RR.cosmetics.equipped  = equipped;
+      RR.cosmetics.isOwned   = isOwned;
+      RR.cosmetics.own       = own;
+      RR.cosmetics.equip     = equip;
+      RR.cosmetics.rollCrate = rollCrate;
+      applyEquipped();
+    });
+  }
+})();
+
+</script>
+
+<!-- shop.js -->
+<script>
+/* ============================================================================
+ * RIFTRUNNER — shop.js
+ * The SHOP overlay: the ethical "Rift Crate" gacha + the cosmetics store.
+ *
+ * Plugs into window.RR (created by core.js). Builds its own DOM overlay and a
+ * scoped <style> block (prefix: rrshop-) so it never clashes with index.html.
+ * Exposes RR.openShop() / RR.closeShop(); index.html calls RR.openShop().
+ *
+ * ETHICS (non-negotiable — this game skews young):
+ *   - Currency is SHARDS only, earned by playing. No real money, no cash UI.
+ *   - Crate odds are shown on screen, exactly, before the player spends.
+ *   - Cosmetic only — purchases NEVER affect gameplay.
+ *
+ * Defensive throughout: every dependency is feature-detected, every storage
+ * access is wrapped, and nothing here is allowed to throw. Vanilla JS, IIFE,
+ * no libraries. This file is self-contained and edits no other file.
+ * ========================================================================== */
+
+(function () {
+  'use strict';
+
+  var RR = window.RR = window.RR || {};
+
+  var CRATE_PRICE = 150;            // shards per Rift Crate
+  var DUPE_REFUND_RATE = 0.30;      // duplicate pull refunds 30% of price
+  var STYLE_ID = 'rrshop-style';
+  var ROOT_ID = 'rrshop-root';
+
+  // Per-rarity direct-buy prices (shards). Lets players target a cosmetic
+  // without gambling — strictly an alternative to the crate, never required.
+  var DIRECT_PRICE = { common: 120, rare: 300, epic: 700, legendary: 1500 };
+
+  // Rarity accent colors (matches the game's neon palette).
+  var RARITY_COLOR = {
+    common: '#9fb0c9', rare: '#7cf7ff', epic: '#c08bff', legendary: '#ffcf5c'
+  };
+  var RARITY_ORDER = { common: 0, rare: 1, epic: 2, legendary: 3 };
+
+  // --- defensive currency layer -------------------------------------------
+  // Prefer RR.meta; otherwise manage an integer in localStorage 'rr_bank' so
+  // we stay consistent with meta.js's key convention.
+  function lsBankGet() {
+    try {
+      var v = localStorage.getItem('rr_bank');
+      return v == null ? 0 : (parseInt(JSON.parse(v), 10) || 0);
+    } catch (e) { return 0; }
+  }
+  function lsBankSet(n) {
+    try { localStorage.setItem('rr_bank', JSON.stringify(Math.max(0, n | 0))); } catch (e) {}
+  }
+  function getBank() {
+    try {
+      if (RR.meta && typeof RR.meta.getBankShards === 'function') return +RR.meta.getBankShards() || 0;
+    } catch (e) {}
+    return lsBankGet();
+  }
+  function spend(n) {
+    n = +n || 0;
+    try {
+      if (RR.meta && typeof RR.meta.spendShards === 'function') return !!RR.meta.spendShards(n);
+    } catch (e) {}
+    var b = lsBankGet();
+    if (b < n) return false;
+    lsBankSet(b - n);
+    return true;
+  }
+  function add(n) {
+    n = +n || 0;
+    try {
+      if (RR.meta && typeof RR.meta.addShards === 'function') { RR.meta.addShards(n); return; }
+    } catch (e) {}
+    lsBankSet(lsBankGet() + n);
+  }
+
+  // --- safe cosmetics accessors -------------------------------------------
+  function catalog() {
+    var c = RR.cosmeticsCatalog;
+    return (c && c.length) ? c : null;
+  }
+  function cos() { return RR.cosmetics || null; }
+  function isOwned(id) {
+    var c = cos();
+    try { if (c && typeof c.isOwned === 'function') return !!c.isOwned(id); } catch (e) {}
+    try { if (c && c.owned && c.owned.indexOf) return c.owned.indexOf(id) !== -1; } catch (e) {}
+    return false;
+  }
+  function ownItem(id) {
+    var c = cos();
+    try { if (c && typeof c.own === 'function') c.own(id); } catch (e) {}
+  }
+  function equipItem(id) {
+    var c = cos();
+    try { if (c && typeof c.equip === 'function') { c.equip(id); return true; } } catch (e) {}
+    return false;
+  }
+  function equippedId() {
+    var c = cos();
+    try { return c ? c.equipped : null; } catch (e) { return null; }
+  }
+  function crateOdds() {
+    var c = cos();
+    var o = c && c.crateOdds;
+    if (o && typeof o === 'object') return o;
+    return { common: 0.60, rare: 0.27, epic: 0.10, legendary: 0.03 };
+  }
+
+  function emit(name, payload) {
+    try { if (typeof RR.emit === 'function') RR.emit(name, payload); } catch (e) {}
+  }
+
+  // --- styles --------------------------------------------------------------
+  function injectStyle() {
+    if (document.getElementById(STYLE_ID)) return;
+    var css =
+      '.rrshop-back{position:fixed;inset:0;z-index:50;display:flex;flex-direction:column;' +
+        'background:radial-gradient(130% 120% at 50% 0%,rgba(255,54,200,.10),rgba(5,3,15,.92) 60%);' +
+        'backdrop-filter:blur(6px);font-family:"Segoe UI",system-ui,-apple-system,sans-serif;color:#fff;' +
+        'opacity:0;transition:opacity .22s ease;}' +
+      '.rrshop-back.rrshop-on{opacity:1;}' +
+      '.rrshop-panel{margin:auto;width:min(960px,100%);max-height:100%;display:flex;flex-direction:column;' +
+        'padding:14px clamp(12px,3vw,28px) 22px;overflow:hidden;}' +
+      '.rrshop-head{display:flex;align-items:center;gap:12px;padding:6px 2px 10px;position:sticky;top:0;}' +
+      '.rrshop-title{font-weight:900;letter-spacing:.04em;font-size:clamp(20px,5vw,30px);' +
+        'background:linear-gradient(100deg,#ffcf5c,#fff 40%,#7cf7ff 65%,#ff36c8);' +
+        '-webkit-background-clip:text;background-clip:text;color:transparent;}' +
+      '.rrshop-bal{margin-left:auto;display:flex;align-items:center;gap:7px;font-weight:900;' +
+        'font-size:clamp(16px,4.4vw,22px);color:#ffcf5c;padding:8px 16px;border-radius:999px;' +
+        'background:rgba(255,207,92,.10);border:1px solid rgba(255,207,92,.35);}' +
+      '.rrshop-x{width:42px;height:42px;flex:0 0 auto;border-radius:12px;cursor:pointer;font-size:18px;color:#fff;' +
+        'border:1px solid rgba(255,255,255,.22);background:rgba(10,6,24,.55);}' +
+      '.rrshop-x:hover{background:rgba(255,54,200,.22);}' +
+      '.rrshop-scroll{overflow-y:auto;-webkit-overflow-scrolling:touch;padding:2px 2px 8px;}' +
+      '.rrshop-ethic{font-size:11px;line-height:1.5;opacity:.62;margin:2px 0 14px;}' +
+      '.rrshop-card{border-radius:18px;border:1px solid rgba(255,255,255,.12);' +
+        'background:linear-gradient(180deg,rgba(20,12,40,.75),rgba(8,5,20,.75));padding:16px;margin-bottom:16px;}' +
+      '.rrshop-crate{display:grid;grid-template-columns:1fr;gap:14px;}' +
+      '@media(min-width:620px){.rrshop-crate{grid-template-columns:1.1fr 1fr;align-items:center;}}' +
+      '.rrshop-sect{font-weight:800;letter-spacing:.18em;text-transform:uppercase;font-size:12px;opacity:.7;margin:4px 2px 10px;}' +
+      '.rrshop-crate h3{font-size:clamp(20px,5vw,26px);font-weight:900;margin-bottom:6px;color:#ff36c8;letter-spacing:.02em;}' +
+      '.rrshop-odds{width:100%;border-collapse:collapse;font-size:13px;margin-top:4px;}' +
+      '.rrshop-odds th{text-align:left;font-size:10px;letter-spacing:.16em;text-transform:uppercase;opacity:.55;padding:3px 6px;}' +
+      '.rrshop-odds td{padding:5px 6px;border-top:1px solid rgba(255,255,255,.08);font-weight:700;}' +
+      '.rrshop-odds td .rrshop-dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px;vertical-align:middle;}' +
+      '.rrshop-pct{text-align:right;font-variant-numeric:tabular-nums;}' +
+      '.rrshop-btn{cursor:pointer;border:none;border-radius:999px;font-weight:800;letter-spacing:.03em;color:#0a0618;' +
+        'font-size:15px;padding:13px 22px;background:linear-gradient(100deg,#ffcf5c,#7cf7ff);' +
+        'box-shadow:0 8px 26px rgba(124,247,255,.35);transition:transform .12s ease,box-shadow .12s ease;}' +
+      '.rrshop-btn:hover:not(:disabled){transform:translateY(-2px);}' +
+      '.rrshop-btn:active:not(:disabled){transform:translateY(1px);}' +
+      '.rrshop-btn:disabled{cursor:not-allowed;opacity:.4;filter:grayscale(.5);box-shadow:none;}' +
+      '.rrshop-btn.rrshop-ghost{background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.32);box-shadow:none;}' +
+      '.rrshop-msg{min-height:20px;margin-top:10px;font-size:13px;font-weight:700;}' +
+      '.rrshop-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;}' +
+      '.rrshop-item{border-radius:16px;border:1px solid rgba(255,255,255,.12);background:rgba(12,8,28,.6);' +
+        'padding:10px;display:flex;flex-direction:column;gap:8px;}' +
+      '.rrshop-swatch{height:78px;border-radius:12px;border:1px solid rgba(255,255,255,.14);' +
+        'box-shadow:inset 0 0 30px rgba(0,0,0,.4);}' +
+      '.rrshop-iname{font-weight:800;font-size:14px;line-height:1.2;}' +
+      '.rrshop-irar{font-size:10px;letter-spacing:.14em;text-transform:uppercase;font-weight:800;}' +
+      '.rrshop-iact{margin-top:auto;}' +
+      '.rrshop-iact .rrshop-btn{width:100%;padding:10px 8px;font-size:13px;}' +
+      '.rrshop-state{text-align:center;font-weight:800;font-size:13px;padding:10px 8px;border-radius:999px;}' +
+      '.rrshop-state.eq{color:#0a0618;background:linear-gradient(100deg,#8effd1,#7cf7ff);}' +
+      '.rrshop-state.own{color:#9fffd0;border:1.5px solid rgba(142,255,209,.4);}' +
+      '.rrshop-empty{text-align:center;opacity:.65;padding:40px 10px;font-size:15px;}' +
+      '@keyframes rrshop-pop{0%{transform:scale(.4) rotate(-8deg);opacity:0;}' +
+        '60%{transform:scale(1.12) rotate(2deg);opacity:1;}100%{transform:scale(1) rotate(0);}}' +
+      '.rrshop-reveal{animation:rrshop-pop .55s cubic-bezier(.2,1.3,.4,1) both;}' +
+      '@keyframes rrshop-glow{0%,100%{box-shadow:0 0 0 0 rgba(255,207,92,0);}50%{box-shadow:0 0 26px 4px rgba(255,207,92,.5);}}' +
+      '.rrshop-flash{animation:rrshop-glow 1.1s ease 1;}';
+    var s = document.createElement('style');
+    s.id = STYLE_ID;
+    s.textContent = css;
+    (document.head || document.documentElement).appendChild(s);
+  }
+
+  // --- small DOM helpers ---------------------------------------------------
+  function el(tag, cls, txt) {
+    var e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (txt != null) e.textContent = txt;
+    return e;
+  }
+  function swatchStyle(item) {
+    // Prefer an explicit preview (gradient/color string); else compose from
+    // the item's color fields; else a neutral fallback.
+    if (item && item.preview) return item.preview;
+    var a = (item && (item.playerColor || item.boardColor)) || '#7cf7ff';
+    var b = (item && (item.trailColor || item.boardColor)) || '#ff36c8';
+    return 'linear-gradient(135deg,' + a + ',' + b + ')';
+  }
+  function pct(n) {
+    var v = (+n || 0) * 100;
+    // Trim trailing zeros but keep up to one decimal (3% not 3.0%, 2.5% kept).
+    return (Math.round(v * 10) / 10) + '%';
+  }
+
+  // --- overlay element references (built once) -----------------------------
+  var root = null, balEl = null, scrollEl = null, crateBtn = null, crateMsg = null;
+  var bound = false;
+
+  function rebuildBalance() {
+    if (balEl) balEl.textContent = '◆ ' + getBank().toLocaleString();
+    refreshCrateBtn();
+  }
+  function refreshCrateBtn() {
+    if (!crateBtn) return;
+    var ok = getBank() >= CRATE_PRICE && !!cos();
+    crateBtn.disabled = !ok;
+    crateBtn.textContent = 'OPEN CRATE — ' + CRATE_PRICE + ' ◆';
+  }
+
+  function buildOddsTable() {
+    var o = crateOdds();
+    var tbl = el('table', 'rrshop-odds');
+    var thead = el('thead');
+    var trh = el('tr');
+    trh.appendChild(el('th', null, 'Rarity'));
+    var thc = el('th', null, 'Chance'); thc.className = 'rrshop-pct'; trh.appendChild(thc);
+    thead.appendChild(trh); tbl.appendChild(thead);
+    var tbody = el('tbody');
+    var keys = ['common', 'rare', 'epic', 'legendary'];
+    // include any extra keys present in odds object too
+    for (var k in o) { if (o.hasOwnProperty(k) && keys.indexOf(k) === -1) keys.push(k); }
+    keys.forEach(function (k) {
+      if (o[k] == null) return;
+      var tr = el('tr');
+      var name = el('td');
+      var dot = el('span', 'rrshop-dot'); dot.style.background = RARITY_COLOR[k] || '#fff';
+      name.appendChild(dot);
+      name.appendChild(document.createTextNode(k.charAt(0).toUpperCase() + k.slice(1)));
+      var val = el('td', 'rrshop-pct', pct(o[k]));
+      val.style.color = RARITY_COLOR[k] || '#fff';
+      tr.appendChild(name); tr.appendChild(val);
+      tbody.appendChild(tr);
+    });
+    tbl.appendChild(tbody);
+    return tbl;
+  }
+
+  function buildCratePanel() {
+    var card = el('div', 'rrshop-card');
+    var grid = el('div', 'rrshop-crate');
+
+    var left = el('div');
+    left.appendChild(el('h3', null, 'RIFT CRATE'));
+    left.appendChild(el('div', null, 'Spend ' + CRATE_PRICE + ' earned shards for one random cosmetic.'));
+    var sub = el('div'); sub.style.cssText = 'opacity:.6;font-size:12px;margin-top:6px;line-height:1.5;';
+    sub.textContent = 'Duplicates refund ' + Math.round(DUPE_REFUND_RATE * 100) + '% (' +
+      Math.round(CRATE_PRICE * DUPE_REFUND_RATE) + ' ◆).';
+    left.appendChild(sub);
+
+    crateBtn = el('button', 'rrshop-btn');
+    crateBtn.style.marginTop = '14px';
+    crateBtn.onclick = onOpenCrate;
+    left.appendChild(crateBtn);
+
+    crateMsg = el('div', 'rrshop-msg');
+    left.appendChild(crateMsg);
+
+    var right = el('div');
+    var oh = el('div', 'rrshop-sect', 'Drop odds');
+    right.appendChild(oh);
+    right.appendChild(buildOddsTable());
+
+    grid.appendChild(left); grid.appendChild(right);
+    card.appendChild(grid);
+    return card;
+  }
+
+  function onOpenCrate() {
+    if (crateMsg) { crateMsg.textContent = ''; crateMsg.style.color = ''; }
+    var c = cos();
+    if (!c || typeof c.rollCrate !== 'function') {
+      setMsg(crateMsg, 'Crate is loading — try again in a moment.', '#ffcf5c');
+      return;
+    }
+    if (getBank() < CRATE_PRICE) {
+      setMsg(crateMsg, 'Not enough shards. Play to earn more!', '#ff8fce');
+      return;
+    }
+    if (!spend(CRATE_PRICE)) {
+      setMsg(crateMsg, 'Could not spend shards. Try again.', '#ff8fce');
+      return;
+    }
+
+    var item = null;
+    try { item = c.rollCrate(); } catch (e) { item = null; }
+    if (!item || typeof item !== 'object') {
+      // Roll failed after spending — refund fully so the player is never robbed.
+      add(CRATE_PRICE);
+      rebuildBalance();
+      setMsg(crateMsg, 'Crate jammed — shards refunded.', '#ffcf5c');
+      return;
+    }
+
+    emit('crate-open', { item: item });
+
+    var rar = item.rarity || 'common';
+    var rc = RARITY_COLOR[rar] || '#fff';
+
+    if (item.duplicate) {
+      var refund = Math.round(CRATE_PRICE * DUPE_REFUND_RATE);
+      add(refund);
+      rebuildBalance();
+      setMsg(crateMsg,
+        'Duplicate ' + (item.name || 'cosmetic') + ' (' + rar + ') — refunded ' + refund + ' ◆',
+        rc);
+    } else {
+      ownItem(item.id);
+      rebuildBalance();
+      renderGrid(); // reflect new ownership
+      // Offer to equip via the message line button.
+      crateMsg.textContent = '';
+      crateMsg.style.color = rc;
+      var won = el('span', 'rrshop-reveal');
+      won.textContent = 'You won ' + (item.name || 'a cosmetic') + ' (' + rar + ')!  ';
+      crateMsg.appendChild(won);
+      var eq = el('button', 'rrshop-btn rrshop-ghost');
+      eq.style.cssText = 'padding:6px 14px;font-size:12px;';
+      eq.textContent = 'Equip now';
+      eq.onclick = function () {
+        if (equipItem(item.id)) { renderGrid(); setMsg(crateMsg, 'Equipped ' + (item.name || 'cosmetic') + '!', rc); }
+      };
+      crateMsg.appendChild(eq);
+    }
+    // brief celebratory flash on the balance chip
+    if (balEl) { balEl.classList.remove('rrshop-flash'); void balEl.offsetWidth; balEl.classList.add('rrshop-flash'); }
+  }
+
+  function setMsg(node, txt, color) {
+    if (!node) return;
+    node.textContent = txt;
+    node.style.color = color || '';
+  }
+
+  // --- cosmetics grid ------------------------------------------------------
+  var gridHost = null;
+  function buildCosmeticsSection() {
+    var wrap = el('div');
+    wrap.appendChild(el('div', 'rrshop-sect', 'Cosmetics'));
+    gridHost = el('div');
+    wrap.appendChild(gridHost);
+    return wrap;
+  }
+
+  function renderGrid() {
+    if (!gridHost) return;
+    gridHost.textContent = '';
+    var cat = catalog();
+    if (!cat) {
+      var msg = el('div', 'rrshop-empty', 'Cosmetics loading…');
+      gridHost.appendChild(msg);
+      return;
+    }
+    var sorted = cat.slice().sort(function (a, b) {
+      return (RARITY_ORDER[a.rarity] || 0) - (RARITY_ORDER[b.rarity] || 0);
+    });
+    var grid = el('div', 'rrshop-grid');
+    var eqId = equippedId();
+    sorted.forEach(function (item) {
+      if (!item || item.id == null) return;
+      var card = el('div', 'rrshop-item');
+      var sw = el('div', 'rrshop-swatch');
+      sw.style.background = swatchStyle(item);
+      card.appendChild(sw);
+
+      var name = el('div', 'rrshop-iname', item.name || item.id);
+      card.appendChild(name);
+
+      var rar = item.rarity || 'common';
+      var rEl = el('div', 'rrshop-irar', rar);
+      rEl.style.color = RARITY_COLOR[rar] || '#fff';
+      card.appendChild(rEl);
+
+      var act = el('div', 'rrshop-iact');
+      var owned = isOwned(item.id);
+      var equipped = owned && eqId != null && String(eqId) === String(item.id);
+
+      if (equipped) {
+        act.appendChild(el('div', 'rrshop-state eq', 'Equipped ✓'));
+      } else if (owned) {
+        var eqBtn = el('button', 'rrshop-btn');
+        eqBtn.textContent = 'EQUIP';
+        eqBtn.onclick = function () {
+          if (equipItem(item.id)) renderGrid();
+        };
+        act.appendChild(eqBtn);
+      } else {
+        var price = DIRECT_PRICE[rar] || 200;
+        var buyBtn = el('button', 'rrshop-btn rrshop-ghost');
+        buyBtn.textContent = 'BUY ' + price + ' ◆';
+        buyBtn.disabled = getBank() < price;
+        buyBtn.onclick = function () {
+          if (getBank() < price) return;
+          if (!spend(price)) return;
+          ownItem(item.id);
+          equipItem(item.id);
+          emit('cosmetic-buy', { item: item });
+          rebuildBalance();
+          renderGrid();
+        };
+        act.appendChild(buyBtn);
+      }
+      card.appendChild(act);
+      grid.appendChild(card);
+    });
+    gridHost.appendChild(grid);
+  }
+
+  // --- build / open / close ------------------------------------------------
+  function build() {
+    injectStyle();
+    root = el('div', 'rrshop-back');
+    root.id = ROOT_ID;
+
+    var panel = el('div', 'rrshop-panel');
+
+    var head = el('div', 'rrshop-head');
+    head.appendChild(el('div', 'rrshop-title', 'SHOP'));
+    balEl = el('div', 'rrshop-bal', '◆ 0');
+    head.appendChild(balEl);
+    var x = el('button', 'rrshop-x', '✕');
+    x.title = 'Close';
+    x.onclick = close;
+    head.appendChild(x);
+    panel.appendChild(head);
+
+    var scroll = el('div', 'rrshop-scroll');
+    scrollEl = scroll;
+
+    var ethic = el('div', 'rrshop-ethic',
+      'Cosmetic only — never affects gameplay. No real money. Earned shards only.');
+    scroll.appendChild(ethic);
+
+    scroll.appendChild(buildCratePanel());
+    scroll.appendChild(buildCosmeticsSection());
+
+    panel.appendChild(scroll);
+    root.appendChild(panel);
+
+    // Backdrop click closes (only when the click lands on the dim backdrop).
+    root.addEventListener('click', function (ev) {
+      if (ev.target === root) close();
+    });
+
+    (document.body || document.documentElement).appendChild(root);
+  }
+
+  function onKey(ev) {
+    if (ev.key === 'Escape' || ev.keyCode === 27) close();
+  }
+
+  function open() {
+    try {
+      if (!root) build();
+      if (crateMsg) setMsg(crateMsg, '', '');
+      rebuildBalance();   // always rebuild balance on open
+      renderGrid();       // reflect latest ownership/catalog (may have loaded late)
+      refreshCrateBtn();
+      root.style.display = 'flex';
+      // force reflow then add the visible class for the fade-in transition
+      void root.offsetWidth;
+      root.classList.add('rrshop-on');
+      if (!bound) { document.addEventListener('keydown', onKey, true); bound = true; }
+      emit('shop-open', {});
+    } catch (e) { /* never throw */ }
+  }
+
+  function close() {
+    try {
+      if (!root) return;
+      root.classList.remove('rrshop-on');
+      if (bound) { document.removeEventListener('keydown', onKey, true); bound = false; }
+      // hide after the fade-out
+      setTimeout(function () { if (root) root.style.display = 'none'; }, 220);
+      emit('shop-close', {});
+    } catch (e) {}
+  }
+
+  RR.openShop = open;
+  RR.closeShop = close;
+})();
+
+</script>
+
+<!-- settings.js -->
+<script>
+/* =====================================================================
+ * RiftRunner — SETTINGS overlay
+ * ---------------------------------------------------------------------
+ * Self-contained module. Plugs into the global `window.RR`:
+ *   - reads / mutates RR.config = { colorblind, masterVolume, startSpeed, sens }
+ *   - exposes RR.openSettings() / RR.closeSettings()  (index.html calls open)
+ *   - persists the keys we manage to localStorage ("rr_config", try/catch)
+ *   - re-applies persisted config on load (merge — never clobber core keys)
+ *
+ * Vanilla JS, no libraries. Defensive throughout: never throws, feature-
+ * detects RR.audio, all storage access wrapped. Creates its own DOM + CSS
+ * (unique "rrset-" prefix) so it never clashes with index.html / shop.js.
+ * ===================================================================== */
+(function () {
+  'use strict';
+
+  var RR = (window.RR = window.RR || {});
+  // Core normally sets this; guard in case settings.js loads first.
+  RR.config = RR.config || { colorblind: false, masterVolume: 0.8, startSpeed: 9, sens: 1 };
+
+  var STORE_KEY = 'rr_config';
+  // Only these keys are owned by the settings UI; we never persist/override others.
+  var OWNED = ['colorblind', 'masterVolume', 'startSpeed', 'sens'];
+  var SPEEDS = { chill: 7, normal: 9, intense: 12 };
+
+  var root = null; // the overlay element (built lazily)
+
+  /* ---------- persistence -------------------------------------------- */
+
+  function load() {
+    // Read persisted config and merge ONLY the keys we manage.
+    try {
+      var raw = window.localStorage.getItem(STORE_KEY);
+      if (!raw) return;
+      var saved = JSON.parse(raw) || {};
+      OWNED.forEach(function (k) {
+        if (typeof saved[k] !== 'undefined') RR.config[k] = saved[k];
+      });
+    } catch (e) { /* storage unavailable / corrupt — ignore, use defaults */ }
+  }
+
+  function save() {
+    try {
+      var out = {};
+      OWNED.forEach(function (k) { out[k] = RR.config[k]; });
+      window.localStorage.setItem(STORE_KEY, JSON.stringify(out));
+    } catch (e) { /* quota / private mode — silently skip */ }
+  }
+
+  function applyVolume() {
+    // Push current volume into the audio engine if it is present.
+    if (RR.audio && typeof RR.audio.setVolume === 'function') {
+      try { RR.audio.setVolume(RR.config.masterVolume); } catch (e) {}
+    }
+  }
+
+  /* ---------- styles -------------------------------------------------- */
+
+  function injectStyle() {
+    if (document.getElementById('rrset-style')) return;
+    var css =
+      '.rrset-backdrop{position:fixed;inset:0;z-index:9000;display:none;' +
+      'background:rgba(4,4,12,.78);backdrop-filter:blur(3px);' +
+      'align-items:flex-start;justify-content:center;overflow-y:auto;' +
+      '-webkit-overflow-scrolling:touch;font-family:system-ui,Segoe UI,Roboto,sans-serif}' +
+      '.rrset-backdrop.rrset-open{display:flex}' +
+      '.rrset-panel{width:min(440px,94vw);margin:max(16px,4vh) 12px;box-sizing:border-box;' +
+      'background:linear-gradient(160deg,#0b0b18,#070710);border:1px solid #2a2a44;' +
+      'border-radius:16px;box-shadow:0 0 0 1px rgba(124,247,255,.08),0 18px 60px rgba(0,0,0,.6);' +
+      'padding:18px 18px 22px;color:#e8e8f4}' +
+      '.rrset-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}' +
+      '.rrset-title{font-size:20px;font-weight:800;letter-spacing:.06em;' +
+      'background:linear-gradient(90deg,#ffcf5c,#ff36c8,#7cf7ff);' +
+      '-webkit-background-clip:text;background-clip:text;color:transparent}' +
+      '.rrset-x{appearance:none;background:transparent;border:0;color:#9aa;font-size:22px;' +
+      'cursor:pointer;line-height:1;padding:4px 8px;border-radius:8px}' +
+      '.rrset-x:hover{color:#ff36c8;background:rgba(255,54,200,.08)}' +
+      '.rrset-row{margin:16px 0}' +
+      '.rrset-label{display:flex;justify-content:space-between;align-items:baseline;' +
+      'font-size:13px;letter-spacing:.04em;color:#cfcfe6;margin-bottom:7px;text-transform:uppercase}' +
+      '.rrset-val{color:#7cf7ff;font-weight:700;font-variant-numeric:tabular-nums}' +
+      '.rrset-range{width:100%;-webkit-appearance:none;appearance:none;height:6px;border-radius:6px;' +
+      'background:linear-gradient(90deg,#ff36c8,#7cf7ff);outline:none;cursor:pointer}' +
+      '.rrset-range::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;' +
+      'background:#ffcf5c;border:2px solid #0b0b18;box-shadow:0 0 8px rgba(255,207,92,.7);cursor:pointer}' +
+      '.rrset-range::-moz-range-thumb{width:20px;height:20px;border-radius:50%;background:#ffcf5c;' +
+      'border:2px solid #0b0b18;box-shadow:0 0 8px rgba(255,207,92,.7);cursor:pointer}' +
+      /* toggle */
+      '.rrset-toggle{position:relative;width:52px;height:28px;border-radius:999px;border:1px solid #2a2a44;' +
+      'background:#14141f;cursor:pointer;transition:.18s;flex:0 0 auto}' +
+      '.rrset-toggle::after{content:"";position:absolute;top:2px;left:2px;width:22px;height:22px;border-radius:50%;' +
+      'background:#9aa;transition:.18s}' +
+      '.rrset-toggle.rrset-on{background:linear-gradient(90deg,#ff36c8,#7cf7ff);border-color:transparent}' +
+      '.rrset-toggle.rrset-on::after{left:26px;background:#0b0b18}' +
+      '.rrset-flex{display:flex;align-items:center;justify-content:space-between;gap:12px}' +
+      /* segmented */
+      '.rrset-seg{display:flex;gap:6px}' +
+      '.rrset-seg button{flex:1;appearance:none;cursor:pointer;padding:9px 4px;border-radius:10px;' +
+      'border:1px solid #2a2a44;background:#12121d;color:#bbc;font-weight:700;font-size:13px;transition:.15s}' +
+      '.rrset-seg button.rrset-active{border-color:#ffcf5c;color:#0b0b18;' +
+      'background:linear-gradient(180deg,#ffe39a,#ffcf5c);box-shadow:0 0 12px rgba(255,207,92,.45)}' +
+      '.rrset-hint{font-size:11px;color:#7a7a94;margin-top:6px}' +
+      /* legend / ethics / reset */
+      '.rrset-card{margin-top:18px;padding:13px 14px;border:1px solid #23233a;border-radius:12px;background:#0a0a14}' +
+      '.rrset-card h4{margin:0 0 8px;font-size:12px;letter-spacing:.08em;color:#ffcf5c;text-transform:uppercase}' +
+      '.rrset-legend{font-size:13px;line-height:1.7;color:#c8c8dc}' +
+      '.rrset-legend b{color:#7cf7ff}' +
+      '.rrset-ethics{margin-top:14px;font-size:12px;line-height:1.5;color:#8f8fb0;text-align:center;font-style:italic}' +
+      '.rrset-reset{margin-top:16px;width:100%;appearance:none;cursor:pointer;padding:11px;border-radius:10px;' +
+      'border:1px solid #5a2a3a;background:transparent;color:#ff7aa8;font-weight:700;font-size:13px;letter-spacing:.04em}' +
+      '.rrset-reset:hover{background:rgba(255,54,200,.1);border-color:#ff36c8}';
+    var s = document.createElement('style');
+    s.id = 'rrset-style';
+    s.textContent = css;
+    document.head.appendChild(s);
+  }
+
+  /* ---------- small DOM helpers -------------------------------------- */
+
+  function el(tag, cls, html) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (html != null) n.innerHTML = html;
+    return n;
+  }
+
+  /* ---------- build the overlay (once) ------------------------------- */
+
+  function build() {
+    if (root) return root;
+    injectStyle();
+
+    root = el('div', 'rrset-backdrop');
+    var panel = el('div', 'rrset-panel');
+    root.appendChild(panel);
+
+    // Header ----------------------------------------------------------
+    var head = el('div', 'rrset-head');
+    head.appendChild(el('div', 'rrset-title', 'SETTINGS'));
+    var x = el('button', 'rrset-x', '&#10005;');
+    x.setAttribute('aria-label', 'Close');
+    x.onclick = close;
+    head.appendChild(x);
+    panel.appendChild(head);
+
+    /* 1) Master Volume (0..100 -> 0..1) */
+    var volRow = el('div', 'rrset-row');
+    var volVal = el('span', 'rrset-val');
+    var volLbl = el('div', 'rrset-label', 'Master Volume');
+    volLbl.appendChild(volVal);
+    var vol = el('input', 'rrset-range');
+    vol.type = 'range'; vol.min = 0; vol.max = 100; vol.step = 1;
+    function setVolLabel(p) { volVal.textContent = p + '%'; }
+    vol.oninput = function () {
+      var p = parseInt(vol.value, 10) || 0;
+      RR.config.masterVolume = p / 100;
+      setVolLabel(p);
+      applyVolume();
+      save();
+    };
+    volRow.appendChild(volLbl); volRow.appendChild(vol);
+    panel.appendChild(volRow);
+
+    /* 2) Colorblind toggle */
+    var cbRow = el('div', 'rrset-row');
+    var cbFlex = el('div', 'rrset-flex');
+    cbFlex.appendChild(el('div', 'rrset-label', 'Colorblind Mode'));
+    var cbT = el('div', 'rrset-toggle');
+    cbT.setAttribute('role', 'switch');
+    cbT.onclick = function () {
+      RR.config.colorblind = !RR.config.colorblind;
+      cbT.classList.toggle('rrset-on', RR.config.colorblind);
+      save();
+    };
+    cbFlex.appendChild(cbT);
+    cbRow.appendChild(cbFlex);
+    cbRow.appendChild(el('div', 'rrset-hint', 'Blue / orange safe palette for obstacles & shards.'));
+    panel.appendChild(cbRow);
+
+    /* 3) Touch sensitivity (0.6 .. 1.6) */
+    var senRow = el('div', 'rrset-row');
+    var senVal = el('span', 'rrset-val');
+    var senLbl = el('div', 'rrset-label', 'Touch Sensitivity');
+    senLbl.appendChild(senVal);
+    var sen = el('input', 'rrset-range');
+    sen.type = 'range'; sen.min = 0.6; sen.max = 1.6; sen.step = 0.05;
+    sen.oninput = function () {
+      var v = parseFloat(sen.value) || 1;
+      RR.config.sens = v;
+      senVal.textContent = v.toFixed(2) + '×';
+      save();
+    };
+    senRow.appendChild(senLbl); senRow.appendChild(sen);
+    senRow.appendChild(el('div', 'rrset-hint', 'Lower = swipe further to change lane.'));
+    panel.appendChild(senRow);
+
+    /* 4) Difficulty / start speed — 3-way segmented */
+    var difRow = el('div', 'rrset-row');
+    difRow.appendChild(el('div', 'rrset-label', 'Difficulty'));
+    var seg = el('div', 'rrset-seg');
+    var segBtns = {};
+    [['chill', 'Chill'], ['normal', 'Normal'], ['intense', 'Intense']].forEach(function (pair) {
+      var key = pair[0];
+      var b = el('button', null, pair[1]);
+      b.onclick = function () {
+        RR.config.startSpeed = SPEEDS[key];
+        syncSeg();
+        save();
+      };
+      segBtns[key] = b;
+      seg.appendChild(b);
+    });
+    function syncSeg() {
+      Object.keys(segBtns).forEach(function (k) {
+        segBtns[k].classList.toggle('rrset-active', SPEEDS[k] === RR.config.startSpeed);
+      });
+    }
+    difRow.appendChild(seg);
+    difRow.appendChild(el('div', 'rrset-hint', 'Applies to your NEXT run.'));
+    panel.appendChild(difRow);
+
+    /* 5) How to play + ethics */
+    var legend = el('div', 'rrset-card');
+    legend.appendChild(el('h4', null, 'How to play'));
+    legend.appendChild(el('div', 'rrset-legend',
+      '<b>Swipe ← / →</b> change lanes<br>' +
+      '<b>Swipe ↑</b> jump &nbsp;&middot;&nbsp; <b>Swipe ↓</b> slide<br>' +
+      '<b>Hold</b> to charge the RIFT and phase through danger.'));
+    panel.appendChild(legend);
+    panel.appendChild(el('div', 'rrset-ethics',
+      'Cosmetic-only crates. Earned currency. No real-money loot boxes.'));
+
+    /* 6) Reset progress */
+    var reset = el('button', 'rrset-reset', 'Reset progress');
+    reset.onclick = resetProgress;
+    panel.appendChild(reset);
+
+    // Backdrop click closes (but clicks inside the panel do not).
+    root.addEventListener('mousedown', function (ev) { if (ev.target === root) close(); });
+
+    document.body.appendChild(root);
+
+    // Expose refresh so open() can sync widgets to live config.
+    root._rrSync = function () {
+      var p = Math.round((RR.config.masterVolume || 0) * 100);
+      vol.value = p; setVolLabel(p);
+      cbT.classList.toggle('rrset-on', !!RR.config.colorblind);
+      var s = typeof RR.config.sens === 'number' ? RR.config.sens : 1;
+      sen.value = s; senVal.textContent = s.toFixed(2) + '×';
+      syncSeg();
+    };
+
+    return root;
+  }
+
+  /* ---------- reset progress ----------------------------------------- */
+
+  function resetProgress() {
+    if (!window.confirm('Reset all RiftRunner progress? This cannot be undone.')) return;
+    try {
+      var kill = [];
+      for (var i = 0; i < window.localStorage.length; i++) {
+        var k = window.localStorage.key(i);
+        if (k && k.indexOf('rr_') === 0) kill.push(k);
+      }
+      kill.forEach(function (k) {
+        try { window.localStorage.removeItem(k); } catch (e) {}
+      });
+    } catch (e) { /* storage unavailable — nothing to clear */ }
+    // Re-seed defaults so the live session stays valid.
+    RR.config.colorblind = false;
+    RR.config.masterVolume = 0.8;
+    RR.config.startSpeed = 9;
+    RR.config.sens = 1;
+    applyVolume();
+    save();
+    if (root && root._rrSync) root._rrSync();
+  }
+
+  /* ---------- open / close / keyboard -------------------------------- */
+
+  function onKey(ev) {
+    if (ev.key === 'Escape' || ev.keyCode === 27) close();
+  }
+
+  function open() {
+    try {
+      build();
+      if (root._rrSync) root._rrSync();
+      root.classList.add('rrset-open');
+      document.addEventListener('keydown', onKey);
+    } catch (e) { /* never throw out of the public API */ }
+  }
+
+  function close() {
+    try {
+      if (root) root.classList.remove('rrset-open');
+      document.removeEventListener('keydown', onKey);
+      save();
+    } catch (e) {}
+  }
+
+  /* ---------- boot ---------------------------------------------------- */
+
+  load();        // merge persisted owned-keys into RR.config
+  applyVolume(); // push volume to audio engine if it is already up
+
+  RR.openSettings = open;
+  RR.closeSettings = close;
+})();
+
+</script>
+
+<!-- menu / game-over wiring (part of the core deliverable) -->
+<script defer>
+(function(){
+  function $(id){return document.getElementById(id);}
+  function ready(fn){ if(window.RR){fn();} else { window.addEventListener('DOMContentLoaded',function(){ var t=setInterval(function(){ if(window.RR){clearInterval(t);fn();} },30); }); } }
+  ready(function(){
+    var menu=$('menu'), over=$('over');
+    function show(el){el.classList.remove('hidden');}
+    function hide(el){el.classList.add('hidden');}
+    function play(){ hide(menu); hide(over); RR.start(); }
+
+    $('play').onclick=play;
+    $('retry').onclick=play;
+
+    function openShop(){ if(RR.openShop) RR.openShop(); else alert('Shop loading…'); }
+    function openSettings(){ if(RR.openSettings) RR.openSettings(); else alert('Settings loading…'); }
+    $('open-shop').onclick=openShop; $('over-shop').onclick=openShop; $('btn-shop').onclick=openShop;
+    $('open-settings').onclick=openSettings; $('btn-settings').onclick=openSettings;
+
+    RR.on('gameover',function(d){
+      $('o-score').textContent=(d.score||0).toLocaleString();
+      $('o-best').textContent=(d.best||0).toLocaleString();
+      $('o-shards').textContent=(d.shards||0).toLocaleString();
+      var line=$('daily-line');
+      if(RR.meta && RR.meta.getDailyText){ line.textContent=RR.meta.getDailyText(); }
+      else line.textContent='';
+      setTimeout(function(){ show(over); }, 350);
+    });
+  });
+})();
+</script>
+</body>
+</html>

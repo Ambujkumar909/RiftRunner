@@ -1,0 +1,349 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<title>RIFTRUNNER — Two worlds. One run. Don't blink.</title>
+<style>
+  /* ----- design tokens ---------------------------------------------------- */
+  :root{
+    --lumen:#ffcf5c;      /* bright-world gold        */
+    --lumen-2:#ffe7b3;
+    --umbra:#ff36c8;      /* shadow-world magenta     */
+    --umbra-2:#7a3cff;
+    --cyan:#7cf7ff;       /* the rift / shared accent */
+    --ink:#06030f;        /* near-black base          */
+    --ink-2:#0d0820;
+    --paper:#f5f0ff;
+    --mut:rgba(245,240,255,.62);
+    --line:rgba(124,247,255,.16);
+    --font:"Segoe UI Variable","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+    --mono:"Cascadia Code",ui-monospace,"SF Mono",Menlo,Consolas,monospace;
+    --maxw:1120px;
+  }
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;}
+  html{scroll-behavior:smooth;-webkit-text-size-adjust:100%;}
+  body{
+    font-family:var(--font);background:var(--ink);color:var(--paper);
+    line-height:1.55;overflow-x:hidden;
+    background-image:
+      radial-gradient(1200px 800px at 80% -10%,rgba(255,54,200,.10),transparent 60%),
+      radial-gradient(1000px 700px at -10% 10%,rgba(255,207,92,.08),transparent 55%);
+  }
+  img,svg{max-width:100%;display:block;}
+  a{color:inherit;text-decoration:none;}
+  .wrap{width:100%;max-width:var(--maxw);margin-inline:auto;padding-inline:clamp(18px,5vw,40px);}
+
+  /* ----- type system ------------------------------------------------------ */
+  h1,h2,h3{line-height:1.04;letter-spacing:-.02em;font-weight:900;}
+  .eyebrow{
+    font-size:clamp(11px,2.4vw,13px);font-weight:800;letter-spacing:.34em;
+    text-transform:uppercase;color:var(--cyan);
+  }
+  .lede{font-size:clamp(16px,3.6vw,20px);color:var(--mut);max-width:60ch;}
+
+  /* ----- buttons ---------------------------------------------------------- */
+  .btn{
+    display:inline-flex;align-items:center;gap:.55em;cursor:pointer;border:none;
+    border-radius:999px;font-family:var(--font);font-weight:900;letter-spacing:.02em;
+    font-size:clamp(16px,4vw,19px);padding:16px 34px;color:var(--ink);
+    background:linear-gradient(100deg,var(--lumen),var(--cyan));
+    box-shadow:0 10px 34px rgba(124,247,255,.34),inset 0 1px 0 rgba(255,255,255,.5);
+    transition:transform .14s ease,box-shadow .14s ease;
+  }
+  .btn:hover{transform:translateY(-2px) scale(1.015);box-shadow:0 16px 46px rgba(124,247,255,.5);}
+  .btn:active{transform:translateY(1px) scale(.99);}
+  .btn.ghost{
+    background:transparent;color:var(--paper);
+    border:1.5px solid rgba(245,240,255,.28);box-shadow:none;font-weight:700;
+  }
+  .btn.ghost:hover{border-color:var(--cyan);box-shadow:0 0 0 1px var(--cyan) inset;}
+
+  /* ----- hero ------------------------------------------------------------- */
+  header.hero{position:relative;overflow:hidden;isolation:isolate;
+    min-height:min(94svh,860px);display:flex;align-items:center;}
+  /* the morphing flip-gradient: animates LUMEN<->UMBRA to evoke the rift */
+  .hero::before{
+    content:"";position:absolute;inset:-20%;z-index:-2;filter:blur(60px) saturate(135%);
+    background:
+      radial-gradient(46% 52% at 22% 30%,var(--lumen),transparent 62%),
+      radial-gradient(50% 56% at 78% 26%,var(--cyan),transparent 60%),
+      radial-gradient(60% 60% at 50% 96%,var(--umbra-2),transparent 60%);
+    animation:flip 11s ease-in-out infinite;
+  }
+  .hero::after{
+    content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;
+    background:
+      linear-gradient(180deg,rgba(6,3,15,.30),rgba(6,3,15,.72) 64%,var(--ink)),
+      repeating-linear-gradient(0deg,rgba(124,247,255,.05) 0 1px,transparent 1px 4px);
+  }
+  @keyframes flip{
+    0%,100%{background:
+      radial-gradient(46% 52% at 22% 30%,var(--lumen),transparent 62%),
+      radial-gradient(50% 56% at 78% 26%,var(--cyan),transparent 60%),
+      radial-gradient(60% 60% at 50% 96%,#cfae66,transparent 60%);}
+    50%{background:
+      radial-gradient(50% 56% at 78% 28%,var(--umbra),transparent 62%),
+      radial-gradient(46% 52% at 20% 34%,var(--cyan),transparent 60%),
+      radial-gradient(64% 60% at 50% 98%,var(--umbra-2),transparent 60%);}
+  }
+  @media (prefers-reduced-motion:reduce){.hero::before{animation:none;}}
+
+  .hero-inner{padding-block:clamp(80px,16vh,150px);position:relative;z-index:1;}
+  .logo{
+    font-weight:900;letter-spacing:-.03em;line-height:.86;
+    font-size:clamp(58px,17vw,168px);margin-block:14px 18px;
+    background:linear-gradient(98deg,var(--lumen) 0%,#fff 34%,var(--cyan) 58%,var(--umbra) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+    filter:drop-shadow(0 6px 40px rgba(124,247,255,.32));
+  }
+  .logo span{display:block;}
+  .hero .lede{margin-bottom:30px;}
+  .cta-row{display:flex;flex-wrap:wrap;gap:14px;align-items:center;}
+  .meta-row{display:flex;flex-wrap:wrap;gap:8px 22px;margin-top:26px;
+    font-size:13px;color:var(--mut);}
+  .meta-row b{color:var(--cyan);font-weight:700;}
+  .chip{display:inline-flex;align-items:center;gap:.45em;padding:6px 13px;border-radius:999px;
+    border:1px solid var(--line);background:rgba(13,8,32,.5);font-size:12px;font-weight:700;
+    letter-spacing:.06em;text-transform:uppercase;}
+
+  /* ----- section scaffolding --------------------------------------------- */
+  section{padding-block:clamp(64px,11vw,118px);}
+  .sec-head{max-width:62ch;margin-bottom:clamp(34px,6vw,56px);}
+  .sec-head h2{font-size:clamp(30px,7vw,54px);margin:12px 0 16px;}
+
+  /* ----- why-different split ---------------------------------------------- */
+  .split{display:grid;gap:clamp(20px,4vw,44px);grid-template-columns:1fr;align-items:center;}
+  @media(min-width:840px){.split{grid-template-columns:1.05fr .95fr;}}
+  .why-card{border:1px solid var(--line);border-radius:22px;padding:clamp(22px,4vw,34px);
+    background:linear-gradient(180deg,rgba(124,247,255,.05),rgba(13,8,32,.4));}
+  .why-card p+p{margin-top:14px;}
+  .why-card .accent{color:var(--cyan);font-weight:800;}
+  .lumen-word{color:var(--lumen);font-weight:800;}
+  .umbra-word{color:var(--umbra);font-weight:800;}
+  .decision{display:flex;flex-direction:column;gap:14px;}
+  .decision .step{display:flex;gap:14px;align-items:flex-start;}
+  .decision .n{flex:0 0 auto;width:34px;height:34px;border-radius:10px;display:grid;place-items:center;
+    font-weight:900;font-size:15px;color:var(--ink);background:linear-gradient(120deg,var(--lumen),var(--cyan));}
+  .decision .step:nth-child(even) .n{background:linear-gradient(120deg,var(--umbra),var(--umbra-2));color:#fff;}
+  .decision h4{font-size:16px;font-weight:800;letter-spacing:-.01em;}
+  .decision small{color:var(--mut);font-size:14px;}
+
+  /* ----- features grid ---------------------------------------------------- */
+  .grid{display:grid;gap:16px;grid-template-columns:1fr;}
+  @media(min-width:600px){.grid{grid-template-columns:repeat(2,1fr);}}
+  @media(min-width:960px){.grid{grid-template-columns:repeat(3,1fr);}}
+  .feat{position:relative;border:1px solid var(--line);border-radius:20px;overflow:hidden;
+    padding:24px 22px 26px;background:rgba(13,8,32,.46);transition:transform .18s ease,border-color .18s ease;}
+  .feat:hover{transform:translateY(-4px);border-color:rgba(124,247,255,.4);}
+  .feat .ic{width:46px;height:46px;margin-bottom:16px;}
+  .feat h3{font-size:19px;margin-bottom:8px;letter-spacing:-.01em;}
+  .feat p{font-size:14.5px;color:var(--mut);}
+  .feat .tagup{position:absolute;top:16px;right:16px;font-size:10px;font-weight:900;letter-spacing:.12em;
+    text-transform:uppercase;padding:4px 9px;border-radius:999px;color:var(--ink);
+    background:linear-gradient(100deg,var(--umbra),var(--cyan));}
+
+  /* ----- how to play ------------------------------------------------------ */
+  .play-block{border:1px solid var(--line);border-radius:24px;padding:clamp(24px,5vw,44px);
+    background:linear-gradient(135deg,rgba(255,207,92,.06),rgba(255,54,200,.06));}
+  .ctrls{display:grid;gap:12px;grid-template-columns:1fr;margin-top:24px;}
+  @media(min-width:600px){.ctrls{grid-template-columns:repeat(2,1fr);}}
+  .ctrl{display:flex;align-items:center;gap:16px;padding:14px 16px;border-radius:14px;
+    background:rgba(6,3,15,.5);border:1px solid var(--line);}
+  .key{flex:0 0 auto;font-family:var(--mono);font-weight:800;font-size:13px;color:var(--cyan);
+    border:1px solid rgba(124,247,255,.35);border-radius:9px;padding:8px 11px;background:rgba(124,247,255,.07);
+    min-width:64px;text-align:center;}
+  .ctrl b{font-weight:800;}.ctrl small{display:block;color:var(--mut);font-size:13px;}
+
+  /* ----- closing CTA ------------------------------------------------------ */
+  .closing{text-align:center;border-radius:28px;overflow:hidden;position:relative;isolation:isolate;
+    padding:clamp(48px,9vw,90px) clamp(20px,5vw,40px);border:1px solid var(--line);}
+  .closing::before{content:"";position:absolute;inset:0;z-index:-1;filter:blur(40px);opacity:.7;
+    background:
+      radial-gradient(50% 70% at 25% 30%,var(--lumen),transparent 60%),
+      radial-gradient(55% 75% at 78% 70%,var(--umbra),transparent 60%);
+    animation:flip 9s ease-in-out infinite;}
+  .closing h2{font-size:clamp(30px,8vw,62px);margin-bottom:18px;}
+
+  /* ----- footer ----------------------------------------------------------- */
+  footer{border-top:1px solid var(--line);padding-block:48px 64px;}
+  .foot-grid{display:flex;flex-wrap:wrap;gap:28px;justify-content:space-between;align-items:flex-start;}
+  .ethics{max-width:58ch;}
+  .ethics h3{font-size:16px;color:var(--cyan);margin-bottom:10px;letter-spacing:.04em;text-transform:uppercase;}
+  .ethics p{font-size:13.5px;color:var(--mut);}
+  .ethics p+p{margin-top:10px;}
+  .pledge{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px;}
+  .pledge span{font-size:11px;font-weight:700;letter-spacing:.05em;padding:6px 11px;border-radius:999px;
+    border:1px solid rgba(124,247,255,.3);color:var(--cyan);}
+  .copyright{margin-top:30px;font-size:12px;color:rgba(245,240,255,.4);}
+  .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);}
+</style>
+</head>
+<body>
+
+<!-- ====================== HERO ====================== -->
+<header class="hero">
+  <div class="hero-inner wrap">
+    <div class="eyebrow">HTML5 · Web-playable · No download</div>
+    <h1 class="logo"><span>RIFT</span><span>RUNNER</span></h1>
+    <p class="lede"><strong>Two worlds. One run. Don't blink.</strong> An endless runner where the smart move
+      isn't just dodging — it's deciding <em>which dimension to be in</em> the instant a wall becomes a gap.</p>
+    <div class="cta-row">
+      <a class="btn" href="index.html">▶ PLAY NOW</a>
+      <a class="btn ghost" href="#why">How it's different ↓</a>
+    </div>
+    <div class="meta-row">
+      <span class="chip">◆ Free to play</span>
+      <span class="chip">⚡ Instant load</span>
+      <span class="chip">📱 Touch &amp; keyboard</span>
+      <span>Meet <b>Echo</b> — a courier who exists in both dimensions.</span>
+    </div>
+  </div>
+</header>
+
+<!-- ====================== WHY IT'S DIFFERENT ====================== -->
+<section id="why">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow">The decision layer</div>
+      <h2>Reflex runners test your thumbs.<br>RiftRunner tests your <em>read.</em></h2>
+      <p class="lede">Most endless runners are a pure reaction game: see obstacle, swipe, repeat.
+        RiftRunner keeps that twitch core — and then stacks a real choice on top of every hazard.</p>
+    </div>
+
+    <div class="split">
+      <div class="why-card">
+        <p>Hold the Rift and Echo <span class="accent">phases</span> between two versions of the same track.
+          A <span class="lumen-word">LUMEN</span> wall — sun-drenched chrome, gold and cyan — is empty air in
+          <span class="umbra-word">UMBRA</span>, the neon-noir glitch city. But each world carries its own
+          hazards and its own shards, so you can't just camp in one.</p>
+        <p>Every spawn becomes a tiny puzzle solved at speed: <span class="accent">stay, or flip?</span>
+          A perfectly-timed phase past a solid hazard is a <strong>Rift-dodge</strong> — and dodges chain into a
+          rising combo multiplier. Greed for the multiplier vs. fear of draining your Rift energy is the whole game.</p>
+      </div>
+
+      <div class="decision">
+        <div class="step"><div class="n">1</div><div>
+          <h4>Read the lane</h4><small>A hazard fills your lane. Is it Lumen or Umbra? Its glow tells you.</small></div></div>
+        <div class="step"><div class="n">2</div><div>
+          <h4>Decide the world</h4><small>Solid here? Hold to phase — it becomes a ghost you run straight through.</small></div></div>
+        <div class="step"><div class="n">3</div><div>
+          <h4>Watch the meter</h4><small>Umbra drains Rift energy fast. Run dry and you're locked out, exposed.</small></div></div>
+        <div class="step"><div class="n">4</div><div>
+          <h4>Chain the combo</h4><small>Back-to-back Rift-dodges stack a multiplier. Press your luck for the score.</small></div></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== FEATURES ====================== -->
+<section style="background:linear-gradient(180deg,transparent,rgba(13,8,32,.55),transparent);">
+  <div class="wrap">
+    <div class="sec-head">
+      <div class="eyebrow">What's in the run</div>
+      <h2>Built around one mechanic.<br>Deep because of it.</h2>
+    </div>
+
+    <div class="grid">
+      <article class="feat">
+        <svg class="ic" viewBox="0 0 48 48" fill="none"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffcf5c"/><stop offset="1" stop-color="#ff36c8"/></linearGradient></defs><path d="M24 4C16 14 16 34 24 44" stroke="url(#g1)" stroke-width="3.5" stroke-linecap="round"/><path d="M24 4c8 10 8 30 0 40" stroke="#7cf7ff" stroke-width="3.5" stroke-linecap="round" opacity=".8"/><circle cx="24" cy="24" r="4" fill="#7cf7ff"/></svg>
+        <h3>The Rift</h3>
+        <p>Hold to phase between Lumen and Umbra. Walls become gaps; gaps become walls. The single mechanic the whole game hangs on.</p>
+      </article>
+
+      <article class="feat">
+        <svg class="ic" viewBox="0 0 48 48" fill="none"><path d="M6 30l8-12 7 9 6-15 9 18" stroke="#7cf7ff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><path d="M30 12h8v8" stroke="#ffcf5c" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3>Rift Combos</h3>
+        <p>Chain phase-dodges before the timer lapses and your multiplier climbs. Skilled, greedy runs score multiples of safe ones.</p>
+      </article>
+
+      <article class="feat">
+        <svg class="ic" viewBox="0 0 48 48" fill="none"><circle cx="17" cy="24" r="12" stroke="#ffcf5c" stroke-width="3.5"/><circle cx="31" cy="24" r="12" stroke="#ff36c8" stroke-width="3.5"/></svg>
+        <h3>Two Worlds</h3>
+        <p>One track, two identities. Lumen: bright chrome city, gold &amp; cyan. Umbra: synthwave glitch-noir, magenta &amp; cyan. Each its own hazards and shards.</p>
+      </article>
+
+      <article class="feat">
+        <svg class="ic" viewBox="0 0 48 48" fill="none"><rect x="8" y="10" width="32" height="30" rx="4" stroke="#7cf7ff" stroke-width="3.5"/><path d="M8 18h32M16 6v8M32 6v8" stroke="#ffcf5c" stroke-width="3.5" stroke-linecap="round"/><path d="M20 28l4 4 6-7" stroke="#ff36c8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <h3>Daily Challenges</h3>
+        <p>A fresh objective every day — chase the bonus shards, keep the login streak, come back tomorrow for a new twist.</p>
+      </article>
+
+      <article class="feat">
+        <span class="tagup">Season 1</span>
+        <svg class="ic" viewBox="0 0 48 48" fill="none"><path d="M8 18l16-9 16 9-16 9-16-9z" stroke="#ffcf5c" stroke-width="3.5" stroke-linejoin="round"/><path d="M8 18v12l16 9 16-9V18" stroke="#7cf7ff" stroke-width="3.5" stroke-linejoin="round"/><circle cx="24" cy="22" r="3" fill="#ff36c8"/></svg>
+        <h3>Cosmetic Crates, Done Right</h3>
+        <p>Rift Crates hold skins, trails and boards — bought only with <strong>earned</strong> shards. Drop odds are shown on screen. No real money, ever.</p>
+      </article>
+
+      <article class="feat">
+        <span class="tagup">Season 1</span>
+        <svg class="ic" viewBox="0 0 48 48" fill="none"><path d="M24 8c-7 0-12 5-12 12 0 8 12 20 12 20s12-12 12-20c0-7-5-12-12-12z" stroke="#7cf7ff" stroke-width="3.5" stroke-linejoin="round" opacity=".85"/><circle cx="19" cy="20" r="2.4" fill="#ffcf5c"/><circle cx="29" cy="20" r="2.4" fill="#ff36c8"/></svg>
+        <h3>Ghost Rivals</h3>
+        <p>Race the translucent ghost of a friend's best run on the same seed. Social pressure, zero pay-to-win — just bragging rights.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== HOW TO PLAY ====================== -->
+<section>
+  <div class="wrap">
+    <div class="play-block">
+      <div class="eyebrow">60 seconds to learn</div>
+      <h2 style="font-size:clamp(28px,6vw,46px);margin-top:12px;">How to play</h2>
+      <p class="lede" style="margin-top:10px;">Three lanes. Jump the lows, slide the overheads, and hold the Rift to phase through the rest.</p>
+      <div class="ctrls">
+        <div class="ctrl"><span class="key">← →</span><div><b>Switch lane</b><small>Arrow keys / A&nbsp;D — or swipe left &amp; right</small></div></div>
+        <div class="ctrl"><span class="key">↑</span><div><b>Jump</b><small>Up / W — or swipe up. Clears low hazards.</small></div></div>
+        <div class="ctrl"><span class="key">↓</span><div><b>Slide</b><small>Down / S — or swipe down. Ducks overheads.</small></div></div>
+        <div class="ctrl"><span class="key">HOLD&nbsp;␣</span><div><b>RIFT</b><small>Hold Space — or touch-and-hold. Phase to Umbra while held.</small></div></div>
+      </div>
+      <div class="cta-row" style="margin-top:28px;">
+        <a class="btn" href="index.html">▶ PLAY NOW</a>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== CLOSING CTA ====================== -->
+<section>
+  <div class="wrap">
+    <div class="closing">
+      <div class="eyebrow" style="color:#fff;">Ready?</div>
+      <h2>Two worlds. One run.<br>Don't blink.</h2>
+      <p class="lede" style="margin:0 auto 28px;color:rgba(255,255,255,.85);">No install, no sign-up. Loads in your browser in seconds.</p>
+      <a class="btn" href="index.html" style="font-size:clamp(18px,5vw,22px);padding:18px 46px;">▶ PLAY RIFTRUNNER</a>
+    </div>
+  </div>
+</section>
+
+<!-- ====================== FOOTER ====================== -->
+<footer>
+  <div class="wrap foot-grid">
+    <div class="ethics">
+      <h3>Our monetization pledge</h3>
+      <p>RiftRunner is <strong>cosmetic-only</strong>. Rift Crates and every shop item change how Echo and the
+        board <em>look</em> — never how the game <em>plays</em>. There is <strong>no pay-to-win.</strong></p>
+      <p>Crates are opened with shards you <strong>earn by playing</strong> — there is <strong>no real-money
+        loot box</strong>, and every crate shows its drop odds before you spend. The endless-runner genre skews
+        young, so we hold ourselves to a higher bar: this design protects a younger audience and keeps us clear of
+        loot-box regulation in markets like <strong>Belgium, the Netherlands and the wider EU.</strong> It's the
+        right thing to do, and it's good business.</p>
+      <div class="pledge">
+        <span>✓ Cosmetic-only</span>
+        <span>✓ Earned currency</span>
+        <span>✓ Odds shown</span>
+        <span>✓ No real-money loot boxes</span>
+        <span>✓ No pay-to-win</span>
+      </div>
+    </div>
+    <div>
+      <a class="btn ghost" href="index.html">▶ Play now</a>
+      <p class="copyright">© 2026 RiftRunner. A web-playable endless runner.<br>Tagline: "Two worlds. One run. Don't blink."</p>
+    </div>
+  </div>
+</footer>
+
+</body>
+</html>
